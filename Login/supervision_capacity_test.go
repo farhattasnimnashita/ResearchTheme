@@ -128,3 +128,45 @@ func TestConcurrentApprovalsRespectOneRemainingTeam(t *testing.T) {
 		t.Fatalf("capacity oversubscribed %+v %v", c, e)
 	}
 }
+
+func TestAcceptedSupervisionReservesCapacityImmediately(t *testing.T) {
+	a, _, teacher, _, id := workspaceFixture(t)
+	var tid int64
+	if err := a.db.QueryRow("SELECT teacher_id FROM projects WHERE id=?", id).Scan(&tid); err != nil {
+		t.Fatal(err)
+	}
+	// Convert the legacy fixture into a staged, pending supervision request.
+	if _, err := a.db.Exec("UPDATE projects SET status='draft',supervision_status='pending' WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, call(t, a, "POST", "/api/supervision-capacity", map[string]int{"max_teams": 1, "max_students": 1}, teacher), 200)
+	path := "/api/projects/" + itoa(id) + "/supervision-review"
+	expect(t, call(t, a, "POST", path, map[string]string{"status": "accepted"}, teacher), 200)
+	c, err := readCapacity(a.db, tid)
+	if err != nil || c.UsedTeams != 1 || c.UsedStudents != 1 || !c.Full {
+		t.Fatalf("accepted supervision did not reserve capacity: %+v %v", c, err)
+	}
+	// Approving the full proposal must not count the already-reserved team twice.
+	tx, err := a.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkApprovalCapacity(tx, tid, id); err != nil {
+		t.Fatalf("reserved project was double-counted: %v", err)
+	}
+	tx.Rollback()
+}
+
+func TestSupervisionAcceptanceCannotExceedCapacity(t *testing.T) {
+	a, _, teacher, _, id := workspaceFixture(t)
+	if _, err := a.db.Exec("UPDATE projects SET status='draft',supervision_status='pending' WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, call(t, a, "POST", "/api/supervision-capacity", map[string]int{"max_teams": 0, "max_students": 10}, teacher), 200)
+	path := "/api/projects/" + itoa(id) + "/supervision-review"
+	expect(t, call(t, a, "POST", path, map[string]string{"status": "accepted"}, teacher), 409)
+	var state string
+	if err := a.db.QueryRow("SELECT supervision_status FROM projects WHERE id=?", id).Scan(&state); err != nil || state != "pending" {
+		t.Fatalf("failed capacity check changed request state: %q %v", state, err)
+	}
+}

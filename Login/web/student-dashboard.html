@@ -7,14 +7,14 @@
     <title>Student Dashboard | ResearchBridge</title>
 
     <link rel="stylesheet" href="/assets/nashita-dashboard.css">
+<link rel="stylesheet" href="/assets/nashita-dashboard.css">
 
 <link rel="stylesheet" href="/assets/supervision-capacity.css?v=20261023">
 <script src="/assets/student-placement.js?v=20261023" defer></script>
 <link rel="stylesheet" href="/assets/thesis-guidelines.css?v=20261024">
 
 <link rel="stylesheet" href="/assets/ethics.css">
-<link rel="stylesheet" href="/assets/student-workflow.css?v=20261117-phase6">
-<link rel="stylesheet" href="/assets/project-research-tools.css?v=20261117-tools">
+<link rel="stylesheet" href="/assets/advanced-research.css?v=20261125">
 
 </head>
 
@@ -33,6 +33,7 @@
             <a href="#profile">My Profile</a>
             <a href="#project-ideas">Choose Project</a>
             <a href="#team">My Team</a>
+            <a href="/communication">Communication</a>
             <a href="#supervisor">Supervisor</a>
             <a href="#proposal">Proposal</a>
             <a href="#milestones">Milestones</a>
@@ -40,6 +41,7 @@
             <a href="#meetings">Meetings</a>
             <p class="menu-title">RESEARCH TOOLS</p>
 
+<a href="#research-search">Advanced Research Portal</a>
 <a href="#literature-review">Literature Review Matrix</a>
 <a href="#research-ethics">Research Ethics & Approval</a>
 <a href="#experiment-reproducibility">Experiment Reproducibility</a>
@@ -137,7 +139,7 @@
 
                 <div>
                     <dt>Supervisor</dt>
-                    <dd id="dashboard-team-supervisor">Not assigned yet</dd>
+                    <dd>Not assigned yet</dd>
                 </div>
 
                 <div>
@@ -672,53 +674,117 @@
     </article>
 </section>
 
-        <!-- Phase 6: live project milestones -->
+        <!-- Milestones -->
         <section id="milestones" class="page" hidden>
-            <article class="card workflow-card">
-                <div class="workflow-heading"><div><p class="workflow-eyebrow">RESEARCH WORKFLOW</p><h2>Milestones & Progress</h2><p>Track milestones assigned by your supervisor and see progress updates.</p></div><span class="workflow-icon">⚑</span></div>
-                <label class="workflow-field">Project <select id="workflow-milestone-project"></select></label>
-                <div id="workflow-milestones" class="workflow-list" aria-live="polite"><p>Loading milestones…</p></div>
+            <article class="card">
+                <h2>Milestones</h2>
+                <div class="empty">
+                    <h3>No milestones yet</h3>
+                    <p>
+                        Assigned tasks, deadlines and approval status
+                        will appear here.
+                    </p>
+                </div>
             </article>
         </section>
 
-        <!-- Phase 6: submissions, revisions and feedback -->
+        <!-- Files -->
         <section id="files" class="page" hidden>
-            <article class="card workflow-card">
-                <div class="workflow-heading"><div><p class="workflow-eyebrow">SHARED RESEARCH FILES</p><h2>Files & Feedback</h2><p>Upload work, submit a version for review and read your supervisor’s feedback.</p></div><span class="workflow-icon">▤</span></div>
-                <label class="workflow-field">Project <select id="workflow-files-project"></select></label>
-                <form id="workflow-upload-form" class="workflow-upload"><label class="workflow-field">Choose a file (maximum 8 MB)<input type="file" name="file" required></label><button class="button" type="submit">Upload file</button><p id="workflow-upload-status" role="status"></p></form>
-                <div id="workflow-files-list" class="workflow-list"><p>Loading files…</p></div>
-                <div class="workflow-divider"></div>
-                <h3>Submit work for supervisor review</h3>
-                <form id="workflow-submission-form" class="workflow-form">
-                    <label class="workflow-field">Submission title<input name="title" required minlength="2" maxlength="180" placeholder="e.g. Literature review draft"></label>
-                    <label class="workflow-field">Description / revision note<textarea name="body" rows="4" maxlength="10000" required placeholder="Summarize what you are submitting or what you changed…"></textarea></label>
-                    <label class="workflow-field">Attach uploaded file (optional)<select name="file_id" id="workflow-submission-file"><option value="">No file selected</option></select></label>
-                    <button class="button" type="submit">Submit for review →</button><p id="workflow-submission-status" role="status"></p>
-                </form>
-                <div class="workflow-divider"></div>
-                <h3>Submission history & supervisor feedback</h3>
-                <div id="workflow-feedback-list" class="workflow-list"><p>Loading submissions…</p></div>
+            <article class="card">
+                <h2>Files & Feedback</h2>
+                <div class="empty">
+                    <h3>No submissions yet</h3>
+                    <p>Keep your reports, code links and feedback together.</p>
+
+                    <button class="button" data-feature="File submission">
+                        Submit Work
+                    </button>
+                </div>
             </article>
         </section>
 
-        <!-- Phase 6: request and manage research meetings -->
-        <section id="meetings" class="page" hidden>
-            <article class="card workflow-card">
-                <div class="workflow-heading"><div><p class="workflow-eyebrow">SUPERVISION & COLLABORATION</p><h2>Meeting Management</h2><p>Request a meeting with your supervisor and track its confirmation.</p></div><span class="workflow-icon">▦</span></div>
-                <label class="workflow-field">Project <select id="workflow-meeting-project"></select></label>
-                <form id="workflow-meeting-form" class="workflow-form">
-                    <label class="workflow-field">Meeting topic<input name="title" required minlength="2" maxlength="180" placeholder="e.g. Discuss methodology and dataset"></label>
-                    <label class="workflow-field">Agenda / questions<textarea name="body" rows="3" maxlength="10000" placeholder="What would you like to discuss?"></textarea></label>
-                    <label class="workflow-field">Preferred date & time<input name="due_at" type="datetime-local" required></label>
-                    <label class="workflow-field">Online meeting link (optional)<input name="link" type="url" placeholder="https://meet.google.com/…"></label>
-                    <button class="button" type="submit">Request meeting →</button><p id="workflow-meeting-status" role="status"></p>
-                </form>
-                <div class="workflow-divider"></div>
-                <h3>Meeting requests & schedule</h3>
-                <div id="workflow-meetings-list" class="workflow-list"><p>Loading meetings…</p></div>
-            </article>
-        </section>
+        <!-- Meetings -->
+<section id="meetings" class="page" hidden>
+    <article class="card">
+        <h2>Meetings</h2>
+
+        <div class="meeting-card">
+            <span class="meeting-tag">Google Meet</span>
+
+            <h3>Research Discussion</h3>
+
+            <p class="description">
+                Join your team and supervisor for a research discussion.
+            </p>
+
+            <!-- href-এর জায়গায় তোমার আসল Meet link বসাও -->
+            <a
+                href="https://meet.google.com/xxx-yyyy-zzz"
+                class="button"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                Join Google Meet ↗
+            </a>
+        </div>
+    </article>
+</section>
+<!-- Advanced Research Portal -->
+<section id="research-search" class="page" hidden>
+  <article class="research-feature-card">
+    <header class="research-feature-header">
+      <p class="research-eyebrow">RESEARCH DISCOVERY WORKSPACE</p>
+      <h2>Advanced Research Portal</h2>
+      <p>Search academic sources, compare papers, save references and build your literature review.</p>
+    </header>
+
+    <section class="advanced-search-panel" aria-label="Academic paper search">
+      <form id="advanced-research-form">
+        <label for="advanced-research-query">Research topic or keywords</label>
+        <div class="advanced-search-row">
+          <input id="advanced-research-query" type="search" maxlength="200"
+                 value="cybersecurity using machine learning"
+                 placeholder="e.g. cybersecurity using machine learning" required>
+          <button class="advanced-primary-button" id="advanced-research-submit" type="submit">Search papers</button>
+        </div>
+        <div class="advanced-filter-grid">
+          <div><label for="advanced-research-source">Academic source</label>
+            <select id="advanced-research-source">
+              <option value="all">All sources</option>
+              <option value="openalex">OpenAlex</option>
+              <option value="semantic">Semantic Scholar</option>
+              <option value="arxiv">arXiv</option>
+              <option value="crossref">Crossref</option>
+            </select>
+          </div>
+          <div><label for="advanced-year-from">Year from</label><input id="advanced-year-from" type="number" min="1900" max="2100" placeholder="Any"></div>
+          <div><label for="advanced-year-to">Year to</label><input id="advanced-year-to" type="number" min="1900" max="2100" placeholder="Any"></div>
+          <div><label for="advanced-min-citations">Minimum citations</label><input id="advanced-min-citations" type="number" min="0" max="1000000" value="0"></div>
+          <div><label for="advanced-sort">Sort results</label>
+            <select id="advanced-sort"><option value="citations">Most cited</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
+          </div>
+        </div>
+      </form>
+      <p id="advanced-research-status" class="research-feature-status" role="status" aria-live="polite"></p>
+      <div id="advanced-research-source-status" class="advanced-source-status"></div>
+    </section>
+
+    <section class="advanced-results-section">
+      <div class="advanced-results-heading"><div><h3>Search results</h3><p id="advanced-results-count">Search across academic databases.</p></div>
+        <div class="advanced-export-actions"><button type="button" class="advanced-secondary-button" id="advanced-export-apa">Export APA references (.txt)</button><button type="button" class="advanced-secondary-button" id="advanced-export-bibtex">Export BibTeX (.bib)</button></div>
+      </div>
+      <div id="advanced-research-results" class="advanced-paper-grid" aria-live="polite"></div>
+      <div class="advanced-pagination"><button type="button" id="advanced-prev-page" class="advanced-secondary-button" disabled>Previous</button><span id="advanced-page-label">Page 1</span><button type="button" id="advanced-next-page" class="advanced-secondary-button" disabled>Next</button></div>
+    </section>
+
+    <section class="advanced-saved-section">
+      <div class="advanced-results-heading"><div><p class="research-eyebrow">YOUR PERSONAL LIBRARY</p><h3>My Research & Literature Review</h3><p>Saved papers and your own notes are private to your student account.</p></div><span id="advanced-saved-count" class="advanced-count">0 saved</span></div>
+      <p id="advanced-saved-status" class="research-feature-status" role="status"></p>
+      <div id="advanced-saved-papers" class="advanced-paper-grid"></div>
+    </section>
+  </article>
+</section>
+
 <!-- 1. Literature Review Matrix -->
 <section id="literature-review" class="page" hidden>
 
@@ -1407,7 +1473,6 @@
     </dialog>
 <div id="research-feature-sections"></div>
        <script src="/assets/nashita-dashboard.js?v=20261117-academic-request" defer></script>
-       <script src="/assets/student-workflow.js?v=20261117-phase6" defer></script>
        <script src="/assets/team-search.js?v=20261117-teamflow" defer></script>
        <script src="/assets/project-ideas.js" defer></script>
        <script src="/assets/proposal.js" defer></script>
@@ -1416,7 +1481,7 @@
 <link rel="stylesheet" href="/assets/team-profile-polish.css?v=20261117-burgundy-pink">
    <script src="/assets/student-research-features.js" defer></script>
    <script src="/assets/research-tracking.js" defer></script>
-   <script src="/assets/project-research-tools.js?v=20261117-tools" defer></script>
+<script src="/assets/advanced-research.js?v=20261125" defer></script>
 <script src="/assets/academic-profile.js?v=20261117-required" defer></script>
 </body>
 </html>

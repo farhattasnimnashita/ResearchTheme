@@ -13,6 +13,7 @@
             milestones: "Milestones",
             files: "Files & Feedback",
             meetings: "Meetings",
+            "research-search": "Advanced Research Portal",
             "literature-review": "Literature Review Matrix",
             "research-ethics": "Research Ethics & Approval",
             "experiment-reproducibility": "Experiment Reproducibility",

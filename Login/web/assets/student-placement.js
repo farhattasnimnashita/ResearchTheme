@@ -21,6 +21,18 @@
         placement.supervision === "Supervisor assigned" && placement.teacher
           ? placement.teacher
           : placement.supervision;
+
+      const teamSummary = document.getElementById("dashboard-team-summary");
+      const teamDone = placement.membership === "Team joined";
+      if (teamSummary) {
+        teamSummary.innerHTML = teamDone
+          ? 'Team joined <span class="team-done-pill" aria-label="Team membership completed">✓ Done</span>'
+          : placement.membership === "Project created — invite teammates"
+            ? "Project created · Invite teammates"
+            : "No team yet";
+      }
+      const teamCard = teamSummary?.closest(".card");
+      if (teamCard) teamCard.classList.toggle("team-is-confirmed", teamDone);
     } catch (_) {
       // Keep the existing dashboard label if the status endpoint is temporarily unavailable.
     } finally {

@@ -2882,3 +2882,10 @@ box-shadow: 0 12px 30px rgba(104, 21, 43, 0.12);
         flex-direction: column;
     }
 }
+/* Notification controls and completion state */
+.notification-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.notification-panel-heading h3{margin:0}
+.notification-sound-toggle{border:1px solid #d8e3ea;border-radius:9px;background:#f4f8fb;color:#25465b;padding:8px 10px;font:600 12px "Segoe UI",Arial,sans-serif;cursor:pointer}
+.notification-sound-toggle[aria-pressed="true"]{background:#e6f4eb;color:#176b3b;border-color:#b8ddc5}
+.notification-sound-toggle:focus-visible{outline:3px solid #278fbe;outline-offset:2px}
+.team-is-confirmed{border-color:#b8ddc5}

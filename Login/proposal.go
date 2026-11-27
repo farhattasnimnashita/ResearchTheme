@@ -543,6 +543,10 @@ func (a *App) selectProjectSupervisor(
 		)
 		return
 	}
+	if err = a.syncProjectChatMembers(id); err != nil {
+		fail(w, 500, "Supervisor selection was saved, but communication access could not be synchronized.")
+		return
+	}
 
 	a.notifyProjectTeam(id, u.ID, "request", "New supervision request: "+strings.TrimSpace(projectTitle(a.db, id)))
 	reply(w, 200, map[string]string{"message": "Supervision request sent. The full proposal will unlock after the supervisor accepts."})
@@ -585,7 +589,19 @@ func (a *App) reviewSupervisionRequest(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "Please provide a short reason for declining.")
 		return
 	}
-	result, err := a.db.Exec("UPDATE projects SET supervision_status=?, supervision_feedback=?, updated_at=? WHERE id=? AND teacher_id=? AND supervision_status='pending'", in.Status, in.Feedback, time.Now().Unix(), id, u.ID)
+	tx, err := a.db.Begin()
+	if err != nil {
+		fail(w, 500, "Could not save the supervision decision.")
+		return
+	}
+	defer tx.Rollback()
+	if in.Status == "accepted" {
+		if err = checkApprovalCapacity(tx, u.ID, id); err != nil {
+			fail(w, 409, err.Error())
+			return
+		}
+	}
+	result, err := tx.Exec("UPDATE projects SET supervision_status=?, supervision_feedback=?, updated_at=? WHERE id=? AND teacher_id=? AND supervision_status='pending'", in.Status, in.Feedback, time.Now().Unix(), id, u.ID)
 	if err != nil {
 		fail(w, 500, "Could not save the supervision decision.")
 		return
@@ -594,6 +610,20 @@ func (a *App) reviewSupervisionRequest(w http.ResponseWriter, r *http.Request) {
 	if n == 0 {
 		fail(w, 409, "This supervision request is no longer pending.")
 		return
+	}
+	if err = tx.Commit(); err != nil {
+		fail(w, 500, "Could not finish the supervision decision.")
+		return
+	}
+	if in.Status == "accepted" {
+		if err := a.syncProjectChatMembers(id); err != nil {
+			fail(w, 500, "Supervision was accepted, but communication access could not be synchronized. It will be retried when the chat is opened.")
+			return
+		}
+	} else {
+		// Declined supervisors must not retain communication access.
+		a.chatHubInstance().kickUserFromProject(a.db, id, u.ID)
+		_, _ = a.db.Exec(`UPDATE chat_channel_members SET left_at=? WHERE user_id=? AND channel_id IN (SELECT id FROM chat_channels WHERE project_id=?) AND left_at IS NULL`, time.Now().Unix(), u.ID, id)
 	}
 	msg := "Supervision request accepted. Your team can now submit its full research proposal."
 	if in.Status == "declined" {

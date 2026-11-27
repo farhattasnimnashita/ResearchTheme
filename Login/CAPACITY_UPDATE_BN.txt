@@ -1,53 +1,36 @@
-Teacher supervision capacity update — 23 October 2026
+Teacher supervision capacity update — follow-up 18 November 2026
 
-কী যোগ হয়েছে
-- Teacher Profile → Supervision capacity: Maximum teams এবং Maximum students (সব team মিলিয়ে)।
-- প্রথমবার default 5 teams / 20 students। নিজের প্রকৃত capacity দিয়ে Save capacity করুন। 0 দিলে নতুন intake বন্ধ।
-- Approved project একটি team হিসেবে গণনা হয়; owner-সহ আলাদা student গণনা হয়। Pending/draft request capacity ব্যবহার করে না।
-- Team বা student limit পূর্ণ হলে Full দেখায়। Team-এর সদস্যসংখ্যার জন্য পর্যাপ্ত seat না থাকলে backend approval আটকায়।
-- Accept team / Ask for changes / Decline buttons। Accept-এ feedback optional; অন্য সিদ্ধান্তে কারণ দিতে হবে।
-- Accept একই সঙ্গে supervision গ্রহণ ও proposal approval করে (দুটি পৃথক approval workflow নয়)।
-- Teacher-এর Assigned Teams-এ শুধু approved project দেখায়।
-- Approved team-এ member যোগ দেওয়ার সময় student limit আবার যাচাই হয়।
-- Student dashboard-এ team ও supervision status, student search-এ membership badge।
-- Teacher capacity ও student status দৃশ্যমান tab-এ প্রায় 15 seconds পরপর refresh হয়।
-- Teacher directory পরের load/search-এ updated Available/Full ও counts দেখায়।
-- Limit কমালে পুরোনো team মুছে যায় না; নতুন approval বন্ধ হয়।
-- একটি approved project-এর student আরেকটি project-এ approval পাবে না।
+কীভাবে capacity কাজ করে
+- Teacher Profile → Supervision capacity থেকে Maximum teams ও Maximum students সেট করবেন। প্রথমবার default 5 teams / 20 students। 0 দিলে নতুন supervision acceptance বন্ধ হবে।
+- Pending supervision request capacity reserve করে না। Teacher Accept করলেই team এবং owner-সহ confirmed student members capacity-তে reserve হয়।
+- Full proposal পরে approved হলেও accepted team দ্বিতীয়বার count হয় না।
+- Team/student limit পূর্ণ হলে backend acceptance আটকে দেয়। Teacher request dialog-এ available team/student slots-ও দেখেন।
+- Accepted supervision ও approved project Teacher-এর Assigned Teams-এ দেখা যায়।
+- Accepted team-এ নতুন member join করলে student limit আবার যাচাই হয়।
+- Limit কমালে আগের accepted/approved team মুছে যায় না; নতুন acceptance বন্ধ হতে পারে।
+- একই student একাধিক accepted/approved supervised project-এ যুক্ত হতে পারে না।
+
+দুটি পৃথক সিদ্ধান্ত
+1. Student Academic Profile সম্পূর্ণ করে supervisor request পাঠাবে।
+2. Teacher Supervision Requests থেকে academic profile দেখে Accept বা Decline করবেন। Decline করলে reason দিতে হবে। Accept করলে supervision capacity reserve হবে।
+3. Acceptance-এর পর Student full proposal-এর structured sections লিখে submit করবে।
+4. Teacher Proposal Review থেকে Approve, Ask for changes বা Reject করবেন। এই সিদ্ধান্ত Supervision Accept-এর থেকে আলাদা।
 
 বসানোর নিয়ম
 1. পুরোনো project-এর backup রাখুন। Server terminal-এ Ctrl+C দিন।
-2. ZIP Extract All করুন। ZIP-এর Login folder-এর ভিতরের files/folders কপি করে আপনার existing Login folder-এর ভিতরে paste/replace করুন। Login-এর ভিতরে নতুন Login folder করবেন না।
-3. আপনার .env ও database রাখবেন; এগুলো এই ZIP-এ নেই।
-4. existing Login folder থেকে:
+2. ZIP Extract All করুন। ZIP-এর Login folder-এর ভিতরের files/folders আপনার existing Login folder-এর ভিতরে paste/replace করুন। Login-এর ভিতরে নতুন Login folder করবেন না।
+3. আপনার `.env` ও database রাখবেন; এই ZIP সেগুলো overwrite করার জন্য নয়।
+4. existing Login folder থেকে চালান:
+   go mod download
    go test ./...
    go run .
-5. Browser Ctrl+Shift+R। Teacher → My Profile → Supervision capacity → নিজের limit লিখে Save capacity।
-6. Student proposal submit → Teacher Supervision Requests → Review proposal → Accept team। Student dashboard ও teacher counts যাচাই করুন।
-
-Database
-নতুন supervision_capacity table startup-এ নিজে তৈরি হবে (SQLite ও PostgreSQL migration যুক্ত)। Supabase SQL Editor-এ আলাদা manual SQL প্রয়োজন নেই। নতুন schema file এবং Go files একসঙ্গে copy করবেন।
-বর্তমান projects schema-তে completed/archived status নেই। তাই approved project capacity-তে থাকবে; শুধু workspace record completed করলেই capacity মুক্ত হবে না।
+5. Browser Ctrl+Shift+R দিন। Teacher → My Profile → Supervision capacity থেকে নিজের limit Save করুন।
+6. দুই student account দিয়ে full workflow test করুন: invitation accept → academic profile complete → supervisor request → teacher Accept → full proposal submit → proposal review.
 
 Validation
-- go test ./... passed on SQLite.
-- Added capacity, authorization, team-size, placement, duplicate-count, closed-intake and concurrent-approval regression tests passed.
-- JavaScript syntax checks passed.
-- Live Supabase এবং browser UI-তে এই পরিবেশে পরীক্ষা হয়নি।
+- JavaScript syntax checks: passed.
+- Go formatting checks: passed.
+- SQLite capacity SQL smoke test: passed.
+- এই follow-up ZIP-এ Go tests সম্পূর্ণ চালানো যায়নি: dependencies cache-এ ছিল না এবং proxy.golang.org unreachable ছিল। নিজের computer-এ `go mod download` সফল হলে `go test ./...` চালাবেন।
 
-পরিবর্তিত/নতুন ফাইল:
-main.go
-projects.go
-workspace.go
-postgres_schema.sql
-teacher_directory.go
-student_directory.go
-supervision_capacity.go
-supervision_capacity_test.go
-web/teacher-dashboard.html
-web/student-dashboard.html
-web/assets/teacher-dashboard.js
-web/assets/nashita-dashboard.js
-web/assets/team-search.js
-web/assets/student-placement.js
-web/assets/supervision-capacity.css
+বর্তমান schema migration startup-এ SQLite/PostgreSQL-এর জন্য তৈরি হয়। Supabase SQL Editor-এ আলাদা manual SQL দরকার হওয়ার কথা নয়; Go backend migration চালাতে হবে।

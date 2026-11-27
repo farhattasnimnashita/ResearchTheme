@@ -27,3 +27,7 @@
     line-height: 1.55;
     overflow-wrap: anywhere;
 }
+
+.rubric-editor{margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}.rubric-editor h3{margin:0 0 5px;color:var(--deep)}.rubric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}.rubric-editor #rubric-total{font-weight:800;color:var(--deep);background:var(--surface)}@media(max-width:620px){.rubric-grid{grid-template-columns:1fr}}
+
+.rubric-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 18px;padding-left:20px;color:var(--muted);font-size:13px}.rubric-result strong{color:var(--deep)}@media(max-width:620px){.rubric-result{grid-template-columns:1fr}}

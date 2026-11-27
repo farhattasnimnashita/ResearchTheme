@@ -36,12 +36,12 @@
 
 ## Teacher-এর জন্য পরবর্তী গুরুত্বপূর্ণ কাজ
 
-১. Supervision capacity: কত team নেবেন, কত slot খালি, accepting students on/off।
-২. Supervision acceptance ও proposal approval আলাদা status/decision।
+১. Supervision capacity: কত team নেবেন, কত slot খালি, accepting students on/off — capacity settings আছে; এই follow-up-এ accepted supervision request থেকেই slot reserve হয়।
+২. Supervision acceptance ও proposal approval আলাদা status/decision — backend capacity reservation ও teacher UI-তে এই separation শক্ত করা হয়েছে।
 ৩. সম্পূর্ণ detailed proposal viewer: সব structured fields ও attached files।
 ৪. Teacher profile থেকে student directory sync।
 ৫. Meeting availability ও booking calendar।
-৬. Rubric অনুযায়ী marks এবং দায়িত্বপ্রাপ্ত reviewer assignment।
+৬. Rubric অনুযায়ী marks এবং দায়িত্বপ্রাপ্ত reviewer assignment — six-criterion 100-mark rubric যোগ হয়েছে; institutional coordinator-controlled reviewer allocation এখনো বাকি।
 ৭. Scheduled deadline/meeting reminders—বর্তমান notification নতুন event-এ আসে, calendar reminder নয়।
 ৮. Help & Support ticket/reply; আলাদা admin dashboard ছাড়াও support operator Supabase দিয়ে চালাতে পারে।
 

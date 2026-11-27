@@ -6,3 +6,16 @@
 /coverage.out
 
 backup*/
+
+# Ignore backup folders
+backup-*/
+**/backup-*/
+
+# Environment files
+.env
+.env.*
+
+!.env.example
+*.db
+*.sqlite
+

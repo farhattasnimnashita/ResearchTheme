@@ -140,9 +140,13 @@ func openPostgresSchema(connection, schema string) (*Database, error) {
 		db.Close()
 		return nil, errors.New("could not initialize research tracking")
 	}
-	if err := migrateResearchTools(database); err != nil {
+	if err := migrateAdvancedResearch(database); err != nil {
 		db.Close()
-		return nil, errors.New("could not initialize research tools")
+		return nil, errors.New("could not initialize advanced research portal")
+	}
+	if err := migrateChat(database); err != nil {
+		db.Close()
+		return nil, errors.New("could not initialize project communication")
 	}
 	return database, nil
 }

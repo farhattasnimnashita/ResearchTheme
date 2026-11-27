@@ -1,0 +1,7 @@
+/* Consistent, accessible dashboard navigation and completion status. */
+.dashboard-back{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:9px 14px;border:1px solid var(--line,#d8e3ea);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#243746);font:600 13px/1.2 "Segoe UI",Arial,sans-serif;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.dashboard-back:hover{background:var(--soft,#f3f7fa);border-color:var(--accent-border,#b9d7e7);transform:translateY(-1px)}
+.dashboard-back:focus-visible{outline:3px solid #278fbe;outline-offset:3px}
+.dashboard-back:disabled{opacity:.65;cursor:wait}
+.team-done-pill{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:5px 9px;border-radius:999px;background:#e7f6ed;color:#176b3b;font-size:11px;font-weight:750;vertical-align:middle;white-space:nowrap}
+@media(max-width:600px){.dashboard-back{min-height:42px;padding:9px 11px}.team-done-pill{margin:5px 0 0 0}}

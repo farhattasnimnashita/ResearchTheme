@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Communication | ResearchBridge</title>
+<link rel="stylesheet" href="/assets/chat.css?v=20261119-sound">
+<link rel="stylesheet" href="/assets/dashboard-ux.css?v=20261119-ux1">
+<script defer src="/assets/dashboard-ux.js?v=20261119-ux1"></script>
+<script defer src="/assets/chat.js?v=20261119-sound"></script>
+</head>
+<body>
+<div class="chat-app">
+  <aside class="chat-sidebar">
+    <a class="chat-brand" href="/"> <span>R</span> ResearchBridge</a>
+    <div class="chat-sidebar-actions">
+      <button type="button" id="back-dashboard" class="chat-back-button dashboard-back" data-go-back data-back-fallback="/dashboard/student">← Back</button>
+      <button id="refresh-channels" type="button" title="Refresh">↻</button>
+    </div>
+    <div class="chat-section-title">WORKSPACE</div>
+    <button class="chat-nav active" id="all-channels">▤ All conversations</button>
+    <button class="chat-nav" id="show-notifications">♧ Notifications <span id="notification-count"></span></button>
+    <div class="chat-section-row"><span class="chat-section-title">PROJECT CHANNELS</span></div>
+    <div id="channel-list" class="channel-list"><p class="chat-muted">Loading channels…</p></div>
+    <div class="chat-sidebar-bottom"><span id="current-user">ResearchBridge member</span><button id="logout" type="button">Log out</button></div>
+  </aside>
+  <main class="chat-main">
+    <header class="chat-header">
+      <div><div class="chat-kicker" id="chat-project">RESEARCH COLLABORATION</div><h1 id="chat-title">Communication</h1><p id="chat-subtitle">Your project conversations in one place.</p></div>
+      <div class="chat-header-actions"><button type="button" id="chat-sound-toggle" class="chat-sound-toggle" aria-pressed="false">🔔 Enable sound</button><button class="primary-button" id="new-dm" type="button">＋ New team DM</button></div>
+    </header>
+    <section class="chat-content" id="conversation-view">
+      <div class="empty-state"><div class="empty-icon">✉</div><h2>Select a conversation</h2><p>Choose a project channel from the left to start collaborating.</p></div>
+    </section>
+    <section class="composer-wrap" id="composer-wrap" hidden>
+      <form id="message-form" class="message-composer">
+        <div id="reply-preview" class="reply-preview" hidden></div>
+        <textarea id="message-input" rows="2" maxlength="8000" placeholder="Message this project…" aria-label="Message"></textarea>
+        <div class="composer-footer"><span>Enter to send · Shift+Enter for a new line</span><button class="send-button" type="submit">Send ↑</button></div>
+      </form>
+      <form id="upload-form" class="upload-row"><label class="file-label">＋ Attach file<input type="file" id="chat-file" accept=".pdf,.docx,.xlsx,.pptx,.txt,.png,.jpg,.jpeg,.gif,.webp"></label><span id="upload-status"></span></form>
+    </section>
+  </main>
+  <aside class="chat-details" id="details-panel">
+    <h2>Conversation details</h2><p id="details-project">Select a channel to see its details.</p>
+    <div class="details-divider"></div><h3>Project members</h3><div id="member-list" class="member-list"><p class="chat-muted">No conversation selected.</p></div>
+    <div class="details-divider"></div><h3>Privacy</h3><p class="chat-muted">Only accepted project team members and the currently assigned supervisor can access project channels. Direct messages are limited to the same project’s student team.</p>
+  </aside>
+</div>
+<dialog id="dm-dialog" class="dm-dialog">
+  <form method="dialog" id="dm-form">
+    <h2>Start a team direct message</h2>
+    <p>Choose a project and one of its accepted student team members.</p>
+    <label for="dm-project">Research project</label><select id="dm-project" required></select>
+    <label for="dm-member">Team member</label><select id="dm-member" required><option value="">Choose a project first</option></select>
+    <div class="dm-dialog-actions"><button type="button" id="dm-cancel" class="secondary-button">Cancel</button><button type="button" id="dm-start" class="primary-button">Open conversation</button></div>
+  </form>
+</dialog>
+<div id="toast" class="chat-toast" role="status" aria-live="polite"></div>
+</body>
+</html>

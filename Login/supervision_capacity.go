@@ -19,20 +19,26 @@ type SupervisionCapacity struct {
 
 // Owners count as students too; UNION prevents counting a person twice.
 const supervisedStudentsSQL = `SELECT COUNT(DISTINCT uid) FROM (
- SELECT student_id AS uid FROM projects WHERE teacher_id=? AND status='approved'
- UNION SELECT tm.user_id AS uid FROM team_members tm JOIN projects p ON p.id=tm.project_id WHERE p.teacher_id=? AND p.status='approved'
-) members`
+ SELECT student_id AS uid FROM projects WHERE teacher_id=? AND (status='approved' OR COALESCE(supervision_status,'none')='accepted') AND (?=0 OR id<>?)
+ UNION SELECT tm.user_id AS uid FROM team_members tm JOIN projects p ON p.id=tm.project_id WHERE p.teacher_id=? AND (p.status='approved' OR COALESCE(p.supervision_status,'none')='accepted') AND (?=0 OR p.id<>?)
+)`
 
 func readCapacity(q capacityReader, teacherID int64) (SupervisionCapacity, error) {
+	return readCapacityExcluding(q, teacherID, 0)
+}
+
+// Accepted supervision requests reserve capacity before the full proposal is
+// approved. Excluding the project being approved prevents double counting it.
+func readCapacityExcluding(q capacityReader, teacherID, excludeProjectID int64) (SupervisionCapacity, error) {
 	c := SupervisionCapacity{MaxTeams: 5, MaxStudents: 20}
 	err := q.QueryRow("SELECT max_teams,max_students FROM supervision_capacity WHERE teacher_id=?", teacherID).Scan(&c.MaxTeams, &c.MaxStudents)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return c, err
 	}
-	if err = q.QueryRow("SELECT COUNT(*) FROM projects WHERE teacher_id=? AND status='approved'", teacherID).Scan(&c.UsedTeams); err != nil {
+	if err = q.QueryRow("SELECT COUNT(*) FROM projects WHERE teacher_id=? AND (status='approved' OR COALESCE(supervision_status,'none')='accepted') AND (?=0 OR id<>?)", teacherID, excludeProjectID, excludeProjectID).Scan(&c.UsedTeams); err != nil {
 		return c, err
 	}
-	if err = q.QueryRow(supervisedStudentsSQL, teacherID, teacherID).Scan(&c.UsedStudents); err != nil {
+	if err = q.QueryRow(supervisedStudentsSQL, teacherID, excludeProjectID, excludeProjectID, teacherID, excludeProjectID, excludeProjectID).Scan(&c.UsedStudents); err != nil {
 		return c, err
 	}
 	c.RemainingTeams = max(0, c.MaxTeams-c.UsedTeams)
@@ -90,16 +96,16 @@ func (a *App) supervisionCapacity(w http.ResponseWriter, r *http.Request) {
 // Approval checks run inside the same transaction as the status change.
 func checkApprovalCapacity(tx *Transaction, teacherID, projectID int64) error {
 	var conflicts int
-	err := tx.QueryRow(`SELECT COUNT(*) FROM projects other WHERE other.status='approved' AND other.id<>? AND EXISTS (
+	err := tx.QueryRow(`SELECT COUNT(*) FROM projects other WHERE (other.status='approved' OR COALESCE(other.supervision_status,'none')='accepted') AND other.id<>? AND EXISTS (
  SELECT 1 FROM users u WHERE (u.id=other.student_id OR EXISTS(SELECT 1 FROM team_members t WHERE t.project_id=other.id AND t.user_id=u.id))
  AND (u.id=(SELECT student_id FROM projects WHERE id=?) OR EXISTS(SELECT 1 FROM team_members t WHERE t.project_id=? AND t.user_id=u.id)))`, projectID, projectID, projectID).Scan(&conflicts)
 	if err != nil {
 		return err
 	}
 	if conflicts > 0 {
-		return errors.New("A team member already has an approved project. Resolve team membership before accepting.")
+		return errors.New("A team member already belongs to another accepted or approved supervised project. Resolve team membership before accepting.")
 	}
-	c, err := readCapacity(tx, teacherID)
+	c, err := readCapacityExcluding(tx, teacherID, projectID)
 	if err != nil {
 		return err
 	}
@@ -119,7 +125,11 @@ func checkJoinCapacity(tx *Transaction, projectID, studentID int64) error {
 	if err := tx.QueryRow("SELECT COALESCE(teacher_id,0),status FROM projects WHERE id=?", projectID).Scan(&tid, &status); err != nil {
 		return err
 	}
-	if status != "approved" || tid == 0 {
+	var supervision string
+	if err := tx.QueryRow("SELECT COALESCE(supervision_status,'none') FROM projects WHERE id=?", projectID).Scan(&supervision); err != nil {
+		return err
+	}
+	if (status != "approved" && supervision != "accepted") || tid == 0 {
 		return nil
 	}
 	c, err := readCapacity(tx, tid)
@@ -127,7 +137,7 @@ func checkJoinCapacity(tx *Transaction, projectID, studentID int64) error {
 		return err
 	}
 	var exists int
-	err = tx.QueryRow(`SELECT COUNT(*) FROM projects p WHERE p.teacher_id=? AND p.status='approved' AND (p.student_id=? OR EXISTS(SELECT 1 FROM team_members t WHERE t.project_id=p.id AND t.user_id=?))`, tid, studentID, studentID).Scan(&exists)
+	err = tx.QueryRow(`SELECT COUNT(*) FROM projects p WHERE p.teacher_id=? AND (p.status='approved' OR COALESCE(p.supervision_status,'none')='accepted') AND (p.student_id=? OR EXISTS(SELECT 1 FROM team_members t WHERE t.project_id=p.id AND t.user_id=?))`, tid, studentID, studentID).Scan(&exists)
 	if err != nil {
 		return err
 	}

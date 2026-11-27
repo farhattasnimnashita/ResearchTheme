@@ -270,7 +270,11 @@ func (a *App) createProject(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "Could not save proposal.")
 		return
 	}
-	reply(w, 201, map[string]any{"id": id, "message": "Draft saved. Submit it when you are ready for review."})
+	if e = a.ensureProjectChatChannels(id, u.ID); e != nil {
+		fail(w, 500, "Project was created, but its communication channels could not be initialized. Open Communication to retry.")
+		return
+	}
+	reply(w, 201, map[string]any{"id": id, "message": "Draft saved. Your project communication channels are ready."})
 }
 func (a *App) submitProject(w http.ResponseWriter, r *http.Request) {
 	u, e := a.user(r)
@@ -307,6 +311,10 @@ func (a *App) submitProject(w http.ResponseWriter, r *http.Request) {
 	n, e := result.RowsAffected()
 	if e != nil || n == 0 {
 		fail(w, 409, "Proposal unavailable, supervisor invalid, or proposal is no longer editable.")
+		return
+	}
+	if e = a.syncProjectChatMembers(id); e != nil {
+		fail(w, 500, "Proposal was submitted, but communication access could not be synchronized.")
 		return
 	}
 	a.notifyProject(id, u.ID, "request", "New proposal ready for supervision: review requested")

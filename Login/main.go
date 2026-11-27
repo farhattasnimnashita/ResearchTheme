@@ -37,13 +37,15 @@ type Config struct {
 	StorageMode, StorageKey, StorageBucket               string
 }
 type App struct {
-	db        *Database
-	cfg       Config
-	send      func(string, string) error
-	mu        sync.Mutex
-	limits    map[string]window
-	resetOnce sync.Once
-	resetJobs chan string
+	db          *Database
+	cfg         Config
+	send        func(string, string) error
+	mu          sync.Mutex
+	limits      map[string]window
+	resetOnce   sync.Once
+	resetJobs   chan string
+	chatHubOnce sync.Once
+	chatHub     *ChatHub
 }
 type window struct {
 	start time.Time
@@ -242,7 +244,7 @@ CREATE TABLE IF NOT EXISTS literature_papers (
 		db.Close()
 		return nil, e
 	}
-	if e = migrateResearchTools(&Database{DB: db}); e != nil {
+	if e = migrateAdvancedResearch(&Database{DB: db}); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -285,6 +287,23 @@ func email(s string) (string, bool) {
 func role(s string) bool { return s == "student" || s == "teacher" }
 func (a *App) routes() http.Handler {
 	m := http.NewServeMux()
+	m.HandleFunc("GET /api/chat/channels", a.chatChannels)
+	m.HandleFunc("GET /api/chat/channels/{id}/messages", a.chatMessages)
+	m.HandleFunc("POST /api/chat/channels/{id}/messages", a.chatMessages)
+	m.HandleFunc("POST /api/chat/channels/{id}/read", a.chatRead)
+	m.HandleFunc("GET /api/chat/projects/{id}/members", a.chatProjectMembers)
+	m.HandleFunc("POST /api/chat/dm", a.chatDM)
+	m.HandleFunc("GET /api/chat/notifications", a.chatNotifications)
+	m.HandleFunc("POST /api/chat/notifications", a.chatNotifications)
+	m.HandleFunc("PUT /api/chat/messages/{id}", a.chatMessageAction)
+	m.HandleFunc("DELETE /api/chat/messages/{id}", a.chatMessageAction)
+	m.HandleFunc("GET /api/chat/messages/{id}/replies", a.chatReplies)
+	m.HandleFunc("POST /api/chat/messages/{id}/replies", a.chatReplies)
+	m.HandleFunc("POST /api/chat/messages/{id}/reactions", a.chatReactions)
+	m.HandleFunc("DELETE /api/chat/messages/{id}/reactions", a.chatReactions)
+	m.HandleFunc("GET /api/chat/ws", a.chatWebSocket)
+	m.HandleFunc("POST /api/chat/attachments", a.chatAttachment)
+	m.HandleFunc("GET /api/chat/attachments/{id}", a.chatAttachment)
 	m.HandleFunc("GET /api/auth-config", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]bool{"supabase": a.cfg.EmailMode == "supabase"})
 	})
@@ -320,18 +339,17 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("POST /api/supervision-capacity", a.supervisionCapacity)
 	m.HandleFunc("GET /api/student-placement", a.studentPlacement)
 
+	m.HandleFunc("GET /api/research/search", a.researchSearch)
+	m.HandleFunc("GET /api/research/saved-papers", a.savedResearchPapers)
+	m.HandleFunc("POST /api/research/saved-papers", a.savedResearchPapers)
+	m.HandleFunc("PUT /api/research/saved-papers/{id}", a.savedResearchPapers)
+	m.HandleFunc("DELETE /api/research/saved-papers/{id}", a.savedResearchPapers)
 	m.HandleFunc("GET /api/literature-papers", a.literaturePapers)
 	m.HandleFunc("POST /api/literature-papers", a.literaturePapers)
 	m.HandleFunc("GET /api/experiment-reproducibility", a.experimentReproducibility)
 	m.HandleFunc("POST /api/experiment-reproducibility", a.experimentReproducibility)
 	m.HandleFunc("DELETE /api/experiment-reproducibility", a.experimentReproducibility)
 
-	m.HandleFunc("GET /api/research-tools/export", a.exportResearchProject)
-	m.HandleFunc("GET /api/research-tools/citation-sources", a.researchToolCitationSources)
-	m.HandleFunc("GET /api/research-tools/{feature}", a.researchToolRecords)
-	m.HandleFunc("POST /api/research-tools/{feature}", a.researchToolRecords)
-	m.HandleFunc("PUT /api/research-tools/{feature}", a.researchToolRecords)
-	m.HandleFunc("DELETE /api/research-tools/{feature}", a.researchToolRecords)
 	m.HandleFunc("GET /api/feedback-resolution", a.feedbackResolution)
 	m.HandleFunc("POST /api/feedback-resolution", a.feedbackResolution)
 	m.HandleFunc("DELETE /api/feedback-resolution", a.feedbackResolution)
@@ -390,21 +408,21 @@ func (a *App) routes() http.Handler {
 	m.Handle("GET /assets/", http.StripPrefix("/assets/", http.FileServer(http.FS(assets))))
 	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if p != "/" && p != "/login/student" && p != "/login/teacher" && p != "/signup" && p != "/verify" && p != "/dashboard/student" && p != "/dashboard/teacher" && p != "/workspace/student" && p != "/research" && p != "/forgot-password" && p != "/reset-password" {
+		if p != "/" && p != "/login/student" && p != "/login/teacher" && p != "/signup" && p != "/verify" && p != "/dashboard/student" && p != "/dashboard/teacher" && p != "/workspace/student" && p != "/research" && p != "/communication" && p != "/forgot-password" && p != "/reset-password" {
 			http.NotFound(w, r)
 			return
 		}
-		if strings.HasPrefix(p, "/dashboard/") || p == "/workspace/student" || p == "/research" {
+		if strings.HasPrefix(p, "/dashboard/") || p == "/workspace/student" || p == "/research" || p == "/communication" {
 			u, e := a.user(r)
 			if e != nil {
 				role := strings.TrimPrefix(p, "/dashboard/")
-				if p == "/workspace/student" || p == "/research" {
+				if p == "/workspace/student" || p == "/research" || p == "/communication" {
 					role = "student"
 				}
 				http.Redirect(w, r, "/login/"+role, 303)
 				return
 			}
-			if p != "/dashboard/"+u.Role && !(p == "/workspace/student" && u.Role == "student") && p != "/research" {
+			if p != "/dashboard/"+u.Role && !(p == "/workspace/student" && u.Role == "student") && p != "/research" && p != "/communication" {
 				http.Redirect(w, r, "/dashboard/"+u.Role, 303)
 				return
 			}
@@ -419,6 +437,9 @@ func (a *App) routes() http.Handler {
 
 		if p == "/dashboard/teacher" || p == "/research" {
 			page = "web/teacher-dashboard.html"
+		}
+		if p == "/communication" {
+			page = "web/chat.html"
 		}
 		if p == "/forgot-password" || p == "/reset-password" {
 			page = "web/password-recovery.html"
@@ -720,6 +741,9 @@ func main() {
 		log.Fatal(e)
 	}
 	defer db.Close()
+	if e = migrateChat(db); e != nil {
+		log.Fatal("Could not initialize chat tables: ", e)
+	}
 	if c.EmailMode == "supabase" {
 		if e = initSupabaseTables(db); e != nil {
 			log.Fatal("Could not initialize Supabase Auth mappings: ", e)

@@ -147,11 +147,16 @@ func (a *App) workspaceMembers(w http.ResponseWriter, r *http.Request) {
 				fail(w, 500, "Could not update invitation history.")
 				return
 			}
+			if err = a.revokeChatMemberTx(tx, id, target); err != nil {
+				fail(w, 500, "Could not revoke communication access.")
+				return
+			}
 			if err = tx.Commit(); err != nil {
 				fail(w, 500, "Could not finish removal.")
 				return
 			}
-			reply(w, 200, map[string]string{"message": "Member removed from the team."})
+			a.chatHubInstance().kickUserFromProject(a.db, id, target)
+			reply(w, 200, map[string]string{"message": "Member removed from the team. Previous messages were retained."})
 			return
 		}
 		// Membership is opt-in: only the project owner can invite a verified student.
@@ -358,6 +363,14 @@ func (a *App) invitations(w http.ResponseWriter, r *http.Request) {
 
 			if err != nil {
 				fail(w, 500, "Could not join team.")
+				return
+			}
+			if err = ensureProjectChatChannelsTx(tx, projectID, ownerID); err != nil {
+				fail(w, 500, "Could not initialize team communication.")
+				return
+			}
+			if err = a.addChatMemberTx(tx, projectID, u.ID, "student"); err != nil {
+				fail(w, 500, "Could not grant team communication access.")
 				return
 			}
 

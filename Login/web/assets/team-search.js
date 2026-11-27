@@ -155,8 +155,8 @@
     );
 
     if (summary) {
-      summary.textContent = hasConfirmedMembers
-        ? "Fixed Team"
+      summary.innerHTML = hasConfirmedMembers
+        ? 'Team joined <span class="team-done-pill" aria-label="Team membership completed">✓ Done</span>'
         : "No team yet";
     }
 
@@ -211,9 +211,9 @@
           : "No members listed yet.");
 
       if (hasConfirmedMembers) {
-        fixedTeamTitle.textContent = "Fixed Team";
+        fixedTeamTitle.innerHTML = 'Confirmed team <span class="team-done-pill">✓ Done</span>';
         fixedTeamStatus.textContent =
-          "An invited student has accepted. Confirmed members are listed below.";
+          "Your team is confirmed. Accepted members are listed below.";
 
         fixedTeamMembers.innerHTML = members.map(member => `
           <p class="fixed-team-member">
