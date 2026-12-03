@@ -33,3 +33,10 @@
 @media(max-width:900px){.advanced-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.advanced-paper-grid,.advanced-notes-grid,.advanced-filter-grid{grid-template-columns:1fr}.advanced-search-row input{min-width:100%}.advanced-results-heading{align-items:flex-start}}
 .advanced-export-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+
+/* Research portal: external academic indexes and expanded filters */
+.advanced-external-search{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px}
+.advanced-external-search>span{font-size:12px;font-weight:700;color:#66515a}
+.advanced-source-note{font-size:11px;line-height:1.55;color:#786b70;margin:8px 0 0}
+.advanced-filter-grid input[type="search"]{width:100%;min-width:0}
+@media(max-width:640px){.advanced-external-search{align-items:stretch}.advanced-external-search .advanced-secondary-button{flex:1;text-align:center}}

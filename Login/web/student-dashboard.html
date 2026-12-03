@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/assets/thesis-guidelines.css?v=20261024">
 
 <link rel="stylesheet" href="/assets/ethics.css">
-<link rel="stylesheet" href="/assets/advanced-research.css?v=20261125">
+<link rel="stylesheet" href="/assets/advanced-research.css?v=20261127-portal">
 
 </head>
 
@@ -750,13 +750,15 @@
         <div class="advanced-filter-grid">
           <div><label for="advanced-research-source">Academic source</label>
             <select id="advanced-research-source">
-              <option value="all">All sources</option>
+              <option value="all">All API sources</option>
               <option value="openalex">OpenAlex</option>
               <option value="semantic">Semantic Scholar</option>
               <option value="arxiv">arXiv</option>
               <option value="crossref">Crossref</option>
             </select>
           </div>
+          <div><label for="advanced-author-filter">Author contains</label><input id="advanced-author-filter" type="search" maxlength="120" placeholder="e.g. Yoshua Bengio"></div>
+          <div><label for="advanced-doi-filter">DOI contains</label><input id="advanced-doi-filter" type="search" maxlength="180" placeholder="10.xxxx/..."></div>
           <div><label for="advanced-year-from">Year from</label><input id="advanced-year-from" type="number" min="1900" max="2100" placeholder="Any"></div>
           <div><label for="advanced-year-to">Year to</label><input id="advanced-year-to" type="number" min="1900" max="2100" placeholder="Any"></div>
           <div><label for="advanced-min-citations">Minimum citations</label><input id="advanced-min-citations" type="number" min="0" max="1000000" value="0"></div>
@@ -765,13 +767,20 @@
           </div>
         </div>
       </form>
+      <div class="advanced-external-search">
+        <span>Search directly in:</span>
+        <a class="advanced-secondary-button" id="google-scholar-search" href="https://scholar.google.com/" target="_blank" rel="noopener noreferrer">Google Scholar ↗</a>
+        <a class="advanced-secondary-button" id="ieee-search" href="https://ieeexplore.ieee.org/" target="_blank" rel="noopener noreferrer">IEEE Xplore ↗</a>
+        <a class="advanced-secondary-button" id="core-search" href="https://core.ac.uk/search" target="_blank" rel="noopener noreferrer">CORE ↗</a>
+      </div>
+      <p class="advanced-source-note">Google Scholar, IEEE Xplore and CORE open their official search pages in a new tab. They are not scraped or represented as API results. API search below uses OpenAlex, Semantic Scholar, arXiv and Crossref.</p>
       <p id="advanced-research-status" class="research-feature-status" role="status" aria-live="polite"></p>
       <div id="advanced-research-source-status" class="advanced-source-status"></div>
     </section>
 
     <section class="advanced-results-section">
       <div class="advanced-results-heading"><div><h3>Search results</h3><p id="advanced-results-count">Search across academic databases.</p></div>
-        <div class="advanced-export-actions"><button type="button" class="advanced-secondary-button" id="advanced-export-apa">Export APA references (.txt)</button><button type="button" class="advanced-secondary-button" id="advanced-export-bibtex">Export BibTeX (.bib)</button></div>
+        <div class="advanced-export-actions"><button type="button" class="advanced-secondary-button" id="advanced-export-apa">Export APA references (.txt)</button><button type="button" class="advanced-secondary-button" id="advanced-export-ieee">Export IEEE references (.txt)</button><button type="button" class="advanced-secondary-button" id="advanced-export-bibtex">Export BibTeX (.bib)</button></div>
       </div>
       <div id="advanced-research-results" class="advanced-paper-grid" aria-live="polite"></div>
       <div class="advanced-pagination"><button type="button" id="advanced-prev-page" class="advanced-secondary-button" disabled>Previous</button><span id="advanced-page-label">Page 1</span><button type="button" id="advanced-next-page" class="advanced-secondary-button" disabled>Next</button></div>
@@ -1481,7 +1490,7 @@
 <link rel="stylesheet" href="/assets/team-profile-polish.css?v=20261117-burgundy-pink">
    <script src="/assets/student-research-features.js" defer></script>
    <script src="/assets/research-tracking.js" defer></script>
-<script src="/assets/advanced-research.js?v=20261125" defer></script>
+<script src="/assets/advanced-research.js?v=20261127-portal" defer></script>
 <script src="/assets/academic-profile.js?v=20261117-required" defer></script>
 </body>
 </html>

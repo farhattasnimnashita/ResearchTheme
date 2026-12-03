@@ -137,3 +137,17 @@ html[data-theme=dark] .research-app{--depth-rest:0 2px 4px #0002,0 10px 24px #00
 .more-tools nav a[data-page="review"],.more-tools nav a[data-page="profile"]{margin-top:5px;border-top:1px solid var(--line)}
 .research-top .session-actions{flex-wrap:wrap;align-items:center}
 @media(max-width:760px){.tool-group-label{grid-column:1/-1}.research-top .session-actions{width:100%}}
+
+/* Teacher sidebar compact mode and research portal layout. */
+.sidebar-collapse-toggle{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:38px;margin:12px 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--deep);font-size:12px;font-weight:600;cursor:pointer}
+.sidebar-collapse-toggle:hover{background:var(--soft)}
+body.sidebar-collapsed .research-sidebar{width:76px;padding-left:12px;padding-right:12px}
+body.sidebar-collapsed .research-main{margin-left:76px}
+body.sidebar-collapsed .research-brand{justify-content:center;font-size:0}
+body.sidebar-collapsed .research-brand>b,body.sidebar-collapsed .workspace-label,body.sidebar-collapsed #main-nav a span,body.sidebar-collapsed .more-tools,body.sidebar-collapsed .queue-link,body.sidebar-collapsed .sidebar-end,body.sidebar-collapsed .sidebar-collapse-toggle span{display:none}
+body.sidebar-collapsed #main-nav a{justify-content:center;padding:12px 8px}
+body.sidebar-collapsed #main-nav a .nav-icon{margin:0}
+body.sidebar-collapsed .sidebar-collapse-toggle{font-size:18px;padding:6px}
+#research-content .research-feature-card{max-width:1500px;margin:0 auto}
+#research-content .research-feature-header{margin-bottom:20px}
+@media(max-width:760px){body.sidebar-collapsed .research-sidebar{width:auto;padding:20px}body.sidebar-collapsed .research-main{margin:0}body.sidebar-collapsed .research-brand>b,body.sidebar-collapsed .workspace-label,body.sidebar-collapsed #main-nav a span,body.sidebar-collapsed .more-tools,body.sidebar-collapsed .queue-link,body.sidebar-collapsed .sidebar-end{display:initial}body.sidebar-collapsed #main-nav a{justify-content:flex-start}body.sidebar-collapsed .sidebar-collapse-toggle{display:none}}

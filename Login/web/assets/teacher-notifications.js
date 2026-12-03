@@ -74,7 +74,7 @@
   function updateRequests(items) {
     if (!Array.isArray(items) || !reminder || !teacher()) return;
     requestVersion++;
-    const pending = items.filter(p => p.status === 'submitted');
+    const pending = items.filter(p => p.supervision_status === 'pending' || p.status === 'submitted');
     const signature = pending.map(p => p.id).sort().join(',');
     if (signature === requestSignature) return;
     requestSignature = signature;

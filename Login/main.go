@@ -173,6 +173,26 @@ func config() (Config, error) {
 		if strings.HasPrefix(c.SupabaseKey, "sb_secret_") {
 			return c, errors.New("Use the publishable key, not a Supabase secret key")
 		}
+
+		// Optional provider for ResearchBridge workflow emails. Supabase Auth
+		// itself does not deliver arbitrary supervision-request notifications.
+		if c.SMTPUser != "" || c.SMTPPass != "" {
+			em, ok := email(c.SMTPUser)
+			if !ok || em != c.SMTPUser || !strings.HasSuffix(em, "@gmail.com") || len(c.SMTPPass) != 16 {
+				return c, errors.New("optional SMTP notifications require a Gmail SMTP_USER and 16-character SMTP_PASS App Password")
+			}
+			if c.EmailFrom == "" {
+				c.EmailFrom = "ResearchBridge <" + c.SMTPUser + ">"
+			}
+			from, err := mail.ParseAddress(c.EmailFrom)
+			if err != nil || strings.ContainsAny(c.EmailFrom, "\r\n") || !strings.EqualFold(from.Address, c.SMTPUser) {
+				return c, errors.New("EMAIL_FROM must use the same Gmail address as SMTP_USER")
+			}
+		} else if c.APIKey != "" {
+			if _, err := mail.ParseAddress(c.EmailFrom); err != nil {
+				return c, errors.New("EMAIL_FROM must be a valid Resend sender when RESEND_API_KEY is configured")
+			}
+		}
 	}
 	return c, nil
 }
@@ -752,6 +772,7 @@ func main() {
 	fmt.Printf("Database mode: %s\n", db.Mode())
 	a := &App{db: db, cfg: c}
 	a.send = a.sendEmail
+	a.startSupervisionReminderWorker()
 	server := &http.Server{Addr: c.Addr, Handler: a.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 90 * time.Second, IdleTimeout: 60 * time.Second}
 	fmt.Printf("ResearchBridge: %s\nEmail mode: %s\n", c.URL, c.EmailMode)
 	log.Fatal(server.ListenAndServe())

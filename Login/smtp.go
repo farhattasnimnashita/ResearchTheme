@@ -102,3 +102,50 @@ func verificationMail(from, to, link string) ([]byte, error) {
 	}
 	return out.Bytes(), nil
 }
+
+func (a *App) sendGmailMessage(to, subject, body string) error {
+	message, err := notificationMail(a.cfg.EmailFrom, to, subject, body)
+	if err != nil {
+		return err
+	}
+	conn, err := (&net.Dialer{Timeout: 10 * time.Second}).Dial("tcp", "smtp.gmail.com:587")
+	if err != nil {
+		return errors.New("cannot connect to Gmail SMTP; check your network/firewall")
+	}
+	defer conn.Close()
+	if err = conn.SetDeadline(time.Now().Add(20 * time.Second)); err != nil {
+		return err
+	}
+	if err = smtpExchange(conn, "smtp.gmail.com", &tls.Config{ServerName: "smtp.gmail.com", MinVersion: tls.VersionTLS12}, a.cfg.SMTPUser, a.cfg.SMTPPass, to, message); err != nil {
+		return errors.New("Gmail SMTP delivery failed; check App Password, account and network")
+	}
+	return nil
+}
+
+func notificationMail(from, to, subject, body string) ([]byte, error) {
+	if strings.ContainsAny(from+to+subject, "\r\n") {
+		return nil, errors.New("invalid email header")
+	}
+	sender, err := mail.ParseAddress(from)
+	if err != nil {
+		return nil, err
+	}
+	recipient, err := mail.ParseAddress(to)
+	if err != nil || recipient.Address != to {
+		return nil, errors.New("invalid recipient")
+	}
+	id, err := token()
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	fmt.Fprintf(&out, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMessage-ID: <%s@%s>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n", sender.String(), recipient.String(), subject, time.Now().Format(time.RFC1123Z), id, strings.SplitN(sender.Address, "@", 2)[1])
+	writer := quotedprintable.NewWriter(&out)
+	if _, err = writer.Write([]byte(body)); err != nil {
+		return nil, err
+	}
+	if err = writer.Close(); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}

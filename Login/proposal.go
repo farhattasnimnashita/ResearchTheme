@@ -548,8 +548,8 @@ func (a *App) selectProjectSupervisor(
 		return
 	}
 
-	a.notifyProjectTeam(id, u.ID, "request", "New supervision request: "+strings.TrimSpace(projectTitle(a.db, id)))
-	reply(w, 200, map[string]string{"message": "Supervision request sent. The full proposal will unlock after the supervisor accepts."})
+	a.startSupervisionRequestNotifications(id, u.ID, input.TeacherID)
+	reply(w, 200, map[string]string{"message": "Supervision request sent. Your supervisor will receive dashboard and email notifications, with daily reminders until they respond."})
 }
 
 func projectTitle(db *Database, id int64) string {
@@ -615,6 +615,7 @@ func (a *App) reviewSupervisionRequest(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "Could not finish the supervision decision.")
 		return
 	}
+	_, _ = a.db.Exec("UPDATE supervision_request_reminders SET resolved_at=? WHERE project_id=? AND teacher_id=? AND resolved_at=0", time.Now().Unix(), id, u.ID)
 	if in.Status == "accepted" {
 		if err := a.syncProjectChatMembers(id); err != nil {
 			fail(w, 500, "Supervision was accepted, but communication access could not be synchronized. It will be retried when the chat is opened.")

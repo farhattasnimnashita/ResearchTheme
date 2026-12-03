@@ -25,6 +25,7 @@ func migrateWorkspace(db *sql.DB) error {
  CREATE TABLE IF NOT EXISTS workspace_files(id INTEGER PRIMARY KEY,project_id INTEGER NOT NULL REFERENCES projects(id),author_id INTEGER NOT NULL REFERENCES users(id),name TEXT NOT NULL,media_type TEXT NOT NULL,data BLOB NOT NULL,created_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS workspace_storage(file_id INTEGER PRIMARY KEY REFERENCES workspace_files(id) ON DELETE CASCADE,bucket TEXT NOT NULL,object_key TEXT NOT NULL UNIQUE,byte_size INTEGER NOT NULL CHECK(byte_size>0));
  CREATE TABLE IF NOT EXISTS workspace_notifications(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id),project_id INTEGER NOT NULL REFERENCES projects(id),kind TEXT NOT NULL,message TEXT NOT NULL,read_at INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS supervision_request_reminders(project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,teacher_id INTEGER NOT NULL REFERENCES users(id),last_sent_at BIGINT NOT NULL,resolved_at BIGINT NOT NULL DEFAULT 0);
  `)
 	return err
 }

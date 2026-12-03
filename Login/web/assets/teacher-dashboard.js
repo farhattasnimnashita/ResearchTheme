@@ -28,12 +28,13 @@ const modules={
  files:['Files & Versions','Upload reports, slides and code. Earlier uploads remain available.'],
  progress:['Progress Monitoring','See milestone progress, completed tasks and upcoming deadlines.'],
  permissions:['Review Responsibilities','The project owner assigns evaluation and deadline-extension responsibilities.'],
+ research:['Advanced Research Portal','Search academic literature, save papers and prepare literature-review notes.'],
  opportunity:['Opportunity Board','Post paid or unpaid research openings and application instructions.'],
  lab:['Lab Pages','Manage your lab/group description, members, projects and recruitment.'],
  campus_problem:['Campus Problem Bank','Turn real campus problems into research and project ideas.']
 };
 const toolIcons={"team": "👥", "milestone": "🚩", "task": "📋", "submission": "📤", "feedback": "💬", "extension": "⏳", "contribution": "📊", "paper": "📚", "experiment": "🧪", "meeting": "📅", "note": "📝", "blocker": "🛟", "final_submission": "🎓", "evaluation": "✅", "correction": "✏️", "mentorship": "🤝", "publication": "📰", "showcase": "🖥️", "files": "📁", "progress": "📈", "permissions": "🔐", "opportunity": "💡", "lab": "🔬", "campus_problem": "🏫"};
-const globalKinds=['opportunity','lab','campus_problem'];
+const globalKinds=['opportunity','lab','campus_problem','research'];
 const studentKinds=['submission','extension','contribution','paper','experiment','meeting','blocker','final_submission','correction','publication','note'];
 function notice(message,error=false){statusNode.textContent=message;statusNode.classList.toggle('error',error);}
 async function api(path,data,method){const options={credentials:'same-origin'};if(data!==undefined){options.method=method||'POST';options.headers={'X-Requested-With':'ResearchBridge'};if(data instanceof FormData) options.body=data;else {options.headers['Content-Type']='application/json';options.body=JSON.stringify(data)}}const response=await fetch(path,options);if(response.status===401){location.replace('/login/'+(teacher()?'teacher':'student'));throw Error('Your session expired. Please log in.')}let result;try{result=await response.json()}catch{throw Error('The server did not return a valid response. Please try again.')}if(!response.ok)throw Error(result.error||'Request failed.');return result;}
@@ -157,7 +158,7 @@ function projectCard(project, review = false) {
 }
 function featureNavigation(){
  // Keep the main workflow visible; place secondary actions in one compact, closed group.
- const workflow=['task','submission','feedback','progress','note','blocker','extension','contribution'];
+ const workflow=['task','submission','feedback','progress','note','blocker','extension','contribution','research'];
  const review=['paper','experiment','final_submission','evaluation','correction','permissions'];
  const link=k=>`<a href="#tools/${k}" data-tool="${k}"><span class="menu-emoji" aria-hidden="true">${toolIcons[k]||"🔹"}</span> ${h(modules[k][0])}</a>`;
  document.getElementById('tools-nav').innerHTML=
@@ -365,9 +366,19 @@ async function renderSupervision() {
 }
 
 function renderProposals(requests=false){const rows=requests?S.proposals.filter(p=>p.supervision_status==='pending'):S.proposals.filter(p=>p.status==='submitted');content.innerHTML=heading(requests?'Supervision Requests':'Proposal Review',requests?'Accept supervision requests, decline them or ask for corrections.':'Review proposals and track your decisions.')+(rows.length?rows.map(p=>projectCard(p,true)).join(''):blank(requests?'No pending supervision requests.':'No proposals assigned yet.','A student must select you as supervisor and submit a proposal before it appears here.'));}
+function renderTeacherResearchPortal(){
+ S.project=0;
+ content.innerHTML=heading('Advanced Research Portal','Search academic literature, compare sources, save papers and prepare literature-review notes.')+`<article class="research-feature-card teacher-research-portal"><header class="research-feature-header"><p class="research-eyebrow">RESEARCH DISCOVERY WORKSPACE</p><h2>Advanced Research Portal</h2><p>Search OpenAlex, Semantic Scholar, arXiv and Crossref. Use Google Scholar and IEEE Xplore links for publisher-side discovery.</p></header><section class="advanced-search-panel"><form id="advanced-research-form"><label for="advanced-research-query">Research topic or keywords</label><div class="advanced-search-row"><input id="advanced-research-query" type="search" maxlength="200" placeholder="e.g. explainable AI for medical diagnosis" required><button class="advanced-primary-button" id="advanced-research-submit" type="submit">Search papers</button></div><div class="advanced-filter-grid"><div><label for="advanced-research-source">Academic source</label><select id="advanced-research-source"><option value="all">All API sources</option><option value="openalex">OpenAlex</option><option value="semantic">Semantic Scholar</option><option value="arxiv">arXiv</option><option value="crossref">Crossref</option></select></div><div><label for="advanced-year-from">Year from</label><input id="advanced-year-from" type="number" min="1900" max="2100" placeholder="Any"></div><div><label for="advanced-year-to">Year to</label><input id="advanced-year-to" type="number" min="1900" max="2100" placeholder="Any"></div><div><label for="advanced-min-citations">Minimum citations</label><input id="advanced-min-citations" type="number" min="0" max="1000000" value="0"></div><div><label for="advanced-sort">Sort results</label><select id="advanced-sort"><option value="citations">Most cited</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div></div></form><p id="advanced-research-status" class="research-feature-status" role="status" aria-live="polite"></p><div id="advanced-research-source-status" class="advanced-source-status"></div><div class="advanced-external-links"><a class="advanced-secondary-button" id="teacher-scholar-link" target="_blank" rel="noopener noreferrer">Search Google Scholar ↗</a><a class="advanced-secondary-button" id="teacher-ieee-link" target="_blank" rel="noopener noreferrer">Search IEEE Xplore ↗</a></div></section><section class="advanced-results-section"><div class="advanced-results-heading"><div><h3>Search results</h3><p id="advanced-results-count">Search across academic databases.</p></div><div class="advanced-export-actions"><button type="button" class="advanced-secondary-button" id="advanced-export-apa">Export APA references (.txt)</button><button type="button" class="advanced-secondary-button" id="advanced-export-bibtex">Export BibTeX (.bib)</button></div></div><div id="advanced-research-results" class="advanced-paper-grid" aria-live="polite"></div><div class="advanced-pagination"><button type="button" id="advanced-prev-page" class="advanced-secondary-button" disabled>Previous</button><span id="advanced-page-label">Page 1</span><button type="button" id="advanced-next-page" class="advanced-secondary-button" disabled>Next</button></div></section><section class="advanced-saved-section"><div class="advanced-results-heading"><div><p class="research-eyebrow">PERSONAL LIBRARY</p><h3>My Research & Literature Review</h3><p>Your saved papers and notes are private to your account.</p></div><span id="advanced-saved-count" class="advanced-count">0 saved</span></div><p id="advanced-saved-status" class="research-feature-status" role="status"></p><div id="advanced-saved-papers" class="advanced-paper-grid"></div></section></article>`;
+ const q=document.getElementById('advanced-research-query');
+ const scholar=document.getElementById('teacher-scholar-link'), ieee=document.getElementById('teacher-ieee-link');
+ const updateExternal=()=>{const term=encodeURIComponent(q.value.trim());scholar.href='https://scholar.google.com/scholar?q='+term;ieee.href='https://ieeexplore.ieee.org/search/searchresult.jsp?queryText='+term};
+ q.addEventListener('input',updateExternal);updateExternal();
+ document.dispatchEvent(new CustomEvent('researchbridge:mount-advanced-research'));
+}
 async function openTool(k){
  if(!modules[k]){renderOverview();return}
  S.module=k;
+ if(k==='research'){renderTeacherResearchPortal();return;}
  if(globalKinds.includes(k)){S.project=0;await loadWorkspace();return}
  S.project=S.projects.some(p=>p.id===S.project)?S.project:S.projects[0]?.id||0;
  if(!S.project){content.innerHTML=heading(modules[k][0],modules[k][1])+blank('No assigned team yet.','This feature becomes available when a student selects you as supervisor and submits a proposal.')+'<a class="button secondary" href="#requests">View supervision requests →</a>';return}
@@ -935,3 +946,35 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='capacity-form')re
 let capacityPolling=false;
 async function pollCapacity(){if(capacityPolling||!S.user||!teacher()||document.hidden)return;capacityPolling=true;try{const previous=JSON.stringify(S.capacity);S.capacity=await api('/api/supervision-capacity');updateCapacityViews();if(previous!==JSON.stringify(S.capacity)&&!editor.open&&['overview','requests','proposals'].includes(S.page)){await refresh()}}catch(_){const bar=document.getElementById('capacity-live');if(bar)bar.textContent='Capacity update unavailable — open Profile to retry.'}finally{capacityPolling=false}}
 setInterval(pollCapacity,15000);window.addEventListener('focus',pollCapacity);
+
+
+// Teacher sidebar collapse/expand control.
+(() => {
+  const storageKey = 'researchbridge-teacher-sidebar-collapsed';
+  const getButton = () => document.querySelector('[data-sidebar-toggle]');
+  const applySidebarState = (collapsed) => {
+    document.body.classList.toggle('sidebar-collapsed', collapsed);
+    const button = getButton();
+    if (!button) return;
+    button.setAttribute('aria-expanded', String(!collapsed));
+    button.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    button.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    if (button.firstChild && button.firstChild.nodeType === Node.TEXT_NODE) {
+      button.firstChild.nodeValue = collapsed ? '⇥ ' : '⇤ ';
+    }
+  };
+
+  try {
+    applySidebarState(localStorage.getItem(storageKey) === '1');
+  } catch (_) {
+    applySidebarState(false);
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-sidebar-toggle]');
+    if (!button) return;
+    const collapsed = !document.body.classList.contains('sidebar-collapsed');
+    applySidebarState(collapsed);
+    try { localStorage.setItem(storageKey, collapsed ? '1' : '0'); } catch (_) {}
+  });
+})();

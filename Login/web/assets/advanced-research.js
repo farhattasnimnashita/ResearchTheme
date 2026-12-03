@@ -1,7 +1,8 @@
-document.addEventListener("DOMContentLoaded", () => {
-    const byId = (id) => document.getElementById(id);
+window.initAdvancedResearchPortal = (root = document) => {
+    const byId = (id) => root.querySelector(`[id="${id}"]`);
     const form = byId("advanced-research-form");
-    if (!form) return;
+    if (!form || form.dataset.initialized === "true") return;
+    form.dataset.initialized = "true";
 
     const queryInput = byId("advanced-research-query");
     const sourceInput = byId("advanced-research-source");
@@ -49,7 +50,11 @@ document.addEventListener("DOMContentLoaded", () => {
             headers
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+        if (!response.ok) {
+            const error = new Error(data.error || `Request failed (${response.status})`);
+            error.data = data;
+            throw error;
+        }
         return data;
     }
 
@@ -57,6 +62,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const from = Number(byId("advanced-year-from").value) || 0;
         const to = Number(byId("advanced-year-to").value) || 9999;
         const minCitations = Number(byId("advanced-min-citations").value) || 0;
+        const authorQuery = (byId("advanced-author-filter")?.value || "").trim().toLowerCase();
+        const doiQuery = (byId("advanced-doi-filter")?.value || "").trim().toLowerCase();
         const source = sourceInput.value;
         let rows = allResults.filter((paper) => {
             const yearOK = !paper.year || (paper.year >= from && paper.year <= to);
@@ -64,7 +71,9 @@ document.addEventListener("DOMContentLoaded", () => {
             const sourceOK = source === "all" ||
                 (source === "semantic" ? paper.source === "Semantic Scholar" :
                     paper.source.toLowerCase() === source);
-            return yearOK && citationOK && sourceOK;
+            const authorOK = !authorQuery || (paper.authors || "").toLowerCase().includes(authorQuery);
+            const doiOK = !doiQuery || (paper.doi || "").toLowerCase().includes(doiQuery);
+            return yearOK && citationOK && sourceOK && authorOK && doiOK;
         });
 
         const sort = byId("advanced-sort").value;
@@ -91,6 +100,16 @@ document.addEventListener("DOMContentLoaded", () => {
         else if (apaAuthors.length > 2) authorText = `${apaAuthors.slice(0, 19).join(", ")}, ... ${apaAuthors[apaAuthors.length - 1]}`;
         const doiURL = paper.doi ? (paper.doi.startsWith("http") ? paper.doi : `https://doi.org/${paper.doi}`) : (paper.url || "");
         return `${authorText} (${year}). ${paper.title}.${venue}${doiURL ? ` ${doiURL}` : ""}`;
+    }
+
+    function ieeeCitationText(paper) {
+        const authors = (paper.authors || "Author unavailable").split(",").map((name) => name.trim()).filter(Boolean);
+        let authorText = authors.join(", ");
+        if (authors.length > 6) authorText = authors.slice(0, 6).join(", ") + ", et al.";
+        const year = paper.year || "n.d.";
+        const venue = paper.venue ? `, in ${paper.venue}` : "";
+        const doi = paper.doi ? `, doi: ${paper.doi.replace(/^https?:\/\/doi.org\//i, "")}` : "";
+        return `${authorText}, "${paper.title || "Untitled"},"${venue}, ${year}${doi}.`;
     }
 
     function bibtexText(paper) {
@@ -222,14 +241,24 @@ document.addEventListener("DOMContentLoaded", () => {
             allResults = Array.isArray(data.results) ? data.results : [];
             currentPage = 1;
             const good = (data.sources || []).map(sourceLabel);
-            const failed = (data.failed_sources || []).map(sourceLabel);
+            const failed = (data.failed_sources || []).map((source) => {
+                const detail = data.source_errors?.[source];
+                return detail ? `${sourceLabel(source)} (${detail})` : sourceLabel(source);
+            });
             sourceStatus.textContent = `Available: ${good.join(", ") || "none"}` +
-                (failed.length ? ` · Unavailable: ${failed.join(", ")}` : "");
+                (failed.length ? ` · Unavailable: ${failed.join("; ")}` : "");
             status.textContent = `Search completed for “${data.query}”.`;
             renderResults();
         } catch (error) {
             allResults = [];
             status.textContent = error.message || "Search failed. Please try again.";
+            const sourceErrors = error.data?.source_errors || {};
+            const failedSources = Object.entries(sourceErrors).map(([source, detail]) =>
+                `${sourceLabel(source)}: ${detail}`
+            );
+            sourceStatus.textContent = failedSources.length
+                ? failedSources.join(" · ")
+                : "Check your connection and academic-source configuration, then try again.";
             renderResults();
         } finally {
             submit.disabled = false;
@@ -328,6 +357,17 @@ document.addEventListener("DOMContentLoaded", () => {
         savedStatus.textContent = "BibTeX bibliography exported.";
     }
 
+    function exportIEEEBibliography() {
+        if (!savedPapers.length) { savedStatus.textContent = "Save at least one paper before exporting."; return; }
+        const text = savedPapers.map(ieeeCitationText).join("\n\n") + "\n";
+        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+        const objectURL = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectURL; link.download = "researchbridge-ieee-references.txt";
+        document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(objectURL);
+        savedStatus.textContent = "IEEE-style reference draft exported. Verify each reference against the original publication.";
+    }
+
     function exportAPABibliography() {
         if (!savedPapers.length) { savedStatus.textContent = "Save at least one paper before exporting."; return; }
         const text = savedPapers.map(citationText).join("\n\n") + "\n";
@@ -340,13 +380,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     form.addEventListener("submit", searchPapers);
-    ["advanced-year-from", "advanced-year-to", "advanced-min-citations", "advanced-sort"].forEach((id) => {
-        byId(id).addEventListener("change", () => { currentPage = 1; renderResults(); });
+    ["advanced-year-from", "advanced-year-to", "advanced-min-citations", "advanced-sort", "advanced-author-filter", "advanced-doi-filter"].forEach((id) => {
+        const field = byId(id);
+        if (field) field.addEventListener("input", () => { currentPage = 1; renderResults(); });
     });
     byId("advanced-prev-page").addEventListener("click", () => { currentPage--; renderResults(); });
     byId("advanced-next-page").addEventListener("click", () => { currentPage++; renderResults(); });
     byId("advanced-export-bibtex").addEventListener("click", exportBibliography);
     byId("advanced-export-apa").addEventListener("click", exportAPABibliography);
+    byId("advanced-export-ieee")?.addEventListener("click", exportIEEEBibliography);
 
     loadSavedPapers().catch((error) => { savedStatus.textContent = error.message; });
+};
+
+document.addEventListener("DOMContentLoaded", () => window.initAdvancedResearchPortal(document));
+
+
+// Teacher Research Portal is rendered dynamically after dashboard navigation.
+// The DOMContentLoaded initialization above runs before that form exists.
+document.addEventListener("researchbridge:mount-advanced-research", () => {
+    window.initAdvancedResearchPortal(document);
 });

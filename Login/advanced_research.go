@@ -160,9 +160,11 @@ func searchOpenAlex(ctx context.Context, query string) ([]ResearchPaper, error) 
 	v.Set("search", query)
 	v.Set("per-page", "10")
 	v.Set("select", "title,publication_year,doi,authorships,cited_by_count,abstract_inverted_index,primary_location,type")
-	if key := strings.TrimSpace(getenv("OPENALEX_API_KEY")); key != "" {
-		v.Set("api_key", key)
+	key := strings.TrimSpace(getenv("OPENALEX_API_KEY"))
+	if key == "" {
+		return nil, fmt.Errorf("OpenAlex requires an API key. Add OPENALEX_API_KEY to your .env file")
 	}
+	v.Set("api_key", key)
 	if err := researchGET(ctx, "https://api.openalex.org/works?"+v.Encode(), nil, &data); err != nil {
 		return nil, err
 	}
@@ -338,8 +340,8 @@ func (a *App) researchSearch(w http.ResponseWriter, r *http.Request) {
 		fail(w, 401, "Please log in.")
 		return
 	}
-	if u.Role != "student" {
-		fail(w, 403, "Only students can search the research portal.")
+	if u.Role != "student" && u.Role != "teacher" {
+		fail(w, 403, "This account cannot access the research portal.")
 		return
 	}
 	if !a.allowed(r) {
@@ -376,17 +378,23 @@ func (a *App) researchSearch(w http.ResponseWriter, r *http.Request) {
 	all := make([]ResearchPaper, 0)
 	okSources := make([]string, 0)
 	failed := make([]string, 0)
+	sourceErrors := make(map[string]string)
 	for range selected {
 		res := <-ch
 		if res.err != nil {
 			failed = append(failed, res.name)
+			sourceErrors[res.name] = res.err.Error()
 			continue
 		}
 		okSources = append(okSources, res.name)
 		all = append(all, res.papers...)
 	}
 	if len(okSources) == 0 {
-		reply(w, http.StatusBadGateway, map[string]any{"error": "All academic sources are temporarily unavailable.", "failed_sources": failed})
+		reply(w, http.StatusBadGateway, map[string]any{
+			"error":          "All academic sources are temporarily unavailable.",
+			"failed_sources": failed,
+			"source_errors":  sourceErrors,
+		})
 		return
 	}
 	seen := map[string]bool{}
@@ -403,7 +411,10 @@ func (a *App) researchSearch(w http.ResponseWriter, r *http.Request) {
 		unique = append(unique, p)
 	}
 	sort.SliceStable(unique, func(i, j int) bool { return unique[i].CitationCount > unique[j].CitationCount })
-	reply(w, 200, map[string]any{"query": q, "results": unique, "sources": okSources, "failed_sources": failed})
+	reply(w, 200, map[string]any{
+		"query": q, "results": unique, "sources": okSources,
+		"failed_sources": failed, "source_errors": sourceErrors,
+	})
 }
 
 func (a *App) savedResearchPapers(w http.ResponseWriter, r *http.Request) {
@@ -412,8 +423,8 @@ func (a *App) savedResearchPapers(w http.ResponseWriter, r *http.Request) {
 		fail(w, 401, "Please log in.")
 		return
 	}
-	if u.Role != "student" {
-		fail(w, 403, "Only students can manage saved research papers.")
+	if u.Role != "student" && u.Role != "teacher" {
+		fail(w, 403, "This account cannot manage saved research papers.")
 		return
 	}
 	switch r.Method {
@@ -460,7 +471,7 @@ func (a *App) savedResearchPapers(w http.ResponseWriter, r *http.Request) {
 		var existing int64
 		check := `SELECT id FROM saved_research_papers WHERE student_id=? AND ((doi<>'' AND doi=?) OR (doi='' AND lower(title)=lower(?))) LIMIT 1`
 		if a.db.QueryRow(check, u.ID, p.DOI, p.Title).Scan(&existing) == nil {
-			reply(w, 200, map[string]any{"id": existing, "message": "This paper is already in My Research."})
+			reply(w, 200, map[string]any{"id": existing, "message": "This paper is already in My Research Library."})
 			return
 		}
 		id, err := a.db.InsertID(`INSERT INTO saved_research_papers(student_id,title,authors,publication_year,venue,doi,paper_url,abstract,source,citation_count,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, u.ID, p.Title, p.Authors, p.Year, p.Venue, p.DOI, p.URL, p.Abstract, p.Source, p.CitationCount, time.Now().Unix())
@@ -468,7 +479,7 @@ func (a *App) savedResearchPapers(w http.ResponseWriter, r *http.Request) {
 			fail(w, 500, "Could not save this paper.")
 			return
 		}
-		reply(w, 201, map[string]any{"id": id, "message": "Paper saved to My Research."})
+		reply(w, 201, map[string]any{"id": id, "message": "Paper saved to My Research Library."})
 	case http.MethodPut:
 		id, e := strconv.ParseInt(r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:], 10, 64)
 		if e != nil || id <= 0 {
