@@ -31,6 +31,9 @@ func setup(t *testing.T) (*App, map[string]string) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	if e = migrateChat(db); e != nil {
+		t.Fatal("chat migration failed:", e)
+	}
 	t.Cleanup(func() {
 		if !db.postgres {
 			db.Close()

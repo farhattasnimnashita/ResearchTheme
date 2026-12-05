@@ -128,6 +128,10 @@ func openPostgresSchema(connection, schema string) (*Database, error) {
 		return nil, errors.New("PostgreSQL schema setup failed: check database CREATE privileges and existing researchbridge tables")
 	}
 	database := &Database{DB: db, postgres: true}
+	if err := migrateSupervisionReminders(database); err != nil {
+		db.Close()
+		return nil, errors.New("could not repair supervision reminder schedule")
+	}
 	if err := migrateAcademicProfile(database); err != nil {
 		db.Close()
 		return nil, errors.New("could not initialize private student academic profiles")
@@ -143,6 +147,10 @@ func openPostgresSchema(connection, schema string) (*Database, error) {
 	if err := migrateAdvancedResearch(database); err != nil {
 		db.Close()
 		return nil, errors.New("could not initialize advanced research portal")
+	}
+	if err := migrateResearchTools(database); err != nil {
+		db.Close()
+		return nil, errors.New("could not initialize project research tools")
 	}
 	if err := migrateChat(database); err != nil {
 		db.Close()

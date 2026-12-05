@@ -46,18 +46,11 @@
 <a href="#research-ethics">Research Ethics & Approval</a>
 <a href="#experiment-reproducibility">Experiment Reproducibility</a>
 <a href="#feedback-resolution">Feedback Resolution Tracker</a>
-<a href="#citation-manager">Citation & Reference Manager</a>
 <a href="#risk-decision-log">Risk Register & Decision Log</a>
-<a href="#research-gap-tracker">Research Gap Tracker</a>
-<a href="#research-question-map">Research Question Map</a>
 <a href="#dataset-registry">Dataset Registry</a>
-<a href="#task-dependencies">Task Dependency Map</a>
 <a href="#team-workload">Team Workload Insights</a>
 <a href="#authorship-agreement">Authorship & Contribution Agreement</a>
 <a href="#research-budget">Research Budget Tracker</a>
-<a href="#project-export">Project Export & Handover</a>
-<a href="#data-access-settings">Data Access & Embargo Settings</a>
-<a href="#research-impact">Research Impact Tracker</a>
         </nav>
 
         <div class="sidebar-note">
@@ -536,8 +529,6 @@
         <div id="supervisor-request-list">Loading your requests...</div>
     </article>
 </section>
-
-
 
 <!-- Proposal -->
 <section id="proposal" class="page" hidden>
@@ -1155,215 +1146,111 @@
             <div id="ethics-records" class="ethics-record-grid"></div>
         </section>
 
-        <p class="ethics-crosslinks">Detailed project risks belong in the <a href="#risk-decision-log">Risk Register</a>; data permissions belong in <a href="#data-access-settings">Data Access &amp; Embargo Settings</a>.</p>
+        <p class="ethics-crosslinks">Detailed project risks belong in the <a href="#risk-decision-log">Risk Register</a>; data permissions belong in.</p>
     </div>
 </section>
 
-
 <!-- 3. Experiment Reproducibility -->
 <section id="experiment-reproducibility" class="page" hidden>
-    <article class="research-feature-card">
+    <article class="research-feature-card tracking-workspace">
         <header class="research-feature-header">
-            <p class="research-eyebrow">RESEARCH TOOLS</p>
+            <p class="research-eyebrow">RESEARCH TOOLS · EXPERIMENT LAB</p>
             <h2>Experiment Reproducibility</h2>
-            <p>Record experiment settings, code, datasets and results so your team can reproduce each run.</p>
+            <p>Explore previous runs, compare configurations and keep the evidence needed to repeat an experiment.</p>
         </header>
 
-        <form id="experiment-form" class="research-feature-form">
-            <input type="hidden" name="id" value="">
-
-            <div class="research-fields-grid">
-                <div class="research-field">
-                    <label for="experiment-project">Research Project *</label>
-                    <select id="experiment-project" name="project_id" required></select>
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-name">Experiment Name *</label>
-                    <input id="experiment-name" name="experiment_name" maxlength="250" required placeholder="e.g. CNN model training - Run 1">
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-run-date">Run Date *</label>
-                    <input id="experiment-run-date" name="run_date" type="date" required>
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-seed">Random Seed</label>
-                    <input id="experiment-seed" name="random_seed" placeholder="e.g. 42">
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-dataset">Dataset Version</label>
-                    <input id="experiment-dataset" name="dataset_version" placeholder="e.g. dataset-v1.2">
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-code">Code Link</label>
-                    <input id="experiment-code" name="code_link" type="url" placeholder="https://github.com/...">
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-artifact">Artifact Link</label>
-                    <input id="experiment-artifact" name="artifact_link" type="url" placeholder="Notebook, logs or output link">
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-hypothesis">Hypothesis</label>
-                    <textarea id="experiment-hypothesis" name="hypothesis" rows="3" placeholder="What do you expect to happen?"></textarea>
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-protocol">Protocol *</label>
-                    <textarea id="experiment-protocol" name="protocol" rows="4" required placeholder="Write the experiment steps and conditions"></textarea>
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-environment">Environment *</label>
-                    <textarea id="experiment-environment" name="environment" rows="3" required placeholder="OS, hardware, Python and library versions"></textarea>
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-parameters">Parameters</label>
-                    <textarea id="experiment-parameters" name="parameters" rows="3" placeholder="Learning rate, epochs, batch size, etc."></textarea>
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-results">Result Summary *</label>
-                    <textarea id="experiment-results" name="result_summary" rows="4" required placeholder="Measured metrics, units and baseline comparison"></textarea>
-                </div>
-
-                <div class="research-field">
-                    <label for="experiment-notes">Notes</label>
-                    <textarea id="experiment-notes" name="notes" rows="3" placeholder="Problems or deviations from the protocol"></textarea>
-                </div>
-            </div>
-
-            <div class="tracking-actions">
-                <button type="submit" id="experiment-save">Save Experiment</button>
-                <button type="button" id="experiment-cancel" hidden>Cancel Edit</button>
-            </div>
-            <p id="experiment-message" role="status"></p>
-        </form>
-
-        <div class="tracking-list-heading">
-            <h3>Saved Experiments</h3>
-            <input id="experiment-search" type="search" placeholder="Search experiments...">
+        <div class="tracking-toolbar">
+            <label class="tracking-project-control" for="experiment-project">Research project
+                <select id="experiment-project" class="tracking-project-select" aria-label="Filter experiments by research project"></select>
+            </label>
+            <button type="button" id="experiment-open-form" class="tracking-primary-action">＋ Log experiment run</button>
         </div>
-        <p id="experiment-empty">No experiment records yet. Add your first experiment above.</p>
+        <div id="experiment-visual-dashboard" class="tracking-visual-dashboard" aria-live="polite"></div>
+        <p id="experiment-workspace-status" class="tracking-workspace-status" role="status" aria-live="polite"></p>
+
+        <dialog id="experiment-dialog" class="tracking-dialog" aria-labelledby="experiment-dialog-title">
+            <div class="tracking-dialog-heading">
+                <div><p class="research-eyebrow">EXPERIMENT ENTRY</p><h3 id="experiment-dialog-title">Log an experiment run</h3></div>
+                <button type="button" id="experiment-dialog-close" class="tracking-dialog-close" aria-label="Close experiment form">×</button>
+            </div>
+            <form id="experiment-form" class="research-feature-form">
+                <input type="hidden" name="id" value="">
+                <input type="hidden" name="project_id" value="">
+                <div class="research-fields-grid">
+                    <div class="research-field"><label for="experiment-name">Experiment Name *</label><input id="experiment-name" name="experiment_name" maxlength="250" required placeholder="e.g. CNN baseline - Run 1"></div>
+                    <div class="research-field"><label for="experiment-run-date">Run Date *</label><input id="experiment-run-date" name="run_date" type="date" required></div>
+                    <div class="research-field"><label for="experiment-dataset">Dataset Version</label><input id="experiment-dataset" name="dataset_version" placeholder="e.g. dataset-v1.2"></div>
+                    <div class="research-field"><label for="experiment-seed">Random Seed</label><input id="experiment-seed" name="random_seed" placeholder="e.g. 42"></div>
+                    <div class="research-field"><label for="experiment-code">Code Link</label><input id="experiment-code" name="code_link" type="url" placeholder="https://github.com/..."></div>
+                    <div class="research-field"><label for="experiment-artifact">Artifact Link</label><input id="experiment-artifact" name="artifact_link" type="url" placeholder="Notebook, logs or output link"></div>
+                    <div class="research-field research-field-wide"><label for="experiment-result">Result Summary *</label><textarea id="experiment-result" name="result_summary" rows="3" required placeholder="Key measured result, metric and baseline comparison"></textarea></div>
+                    <details class="tracking-advanced-fields research-field-wide">
+                        <summary>Reproducibility details <span>Optional details for a complete rerun</span></summary>
+                        <div class="research-fields-grid">
+                            <div class="research-field"><label for="experiment-hypothesis">Hypothesis</label><textarea id="experiment-hypothesis" name="hypothesis" rows="2" placeholder="What did you expect to happen?"></textarea></div>
+                            <div class="research-field"><label for="experiment-protocol">Protocol *</label><textarea id="experiment-protocol" name="protocol" rows="3" required placeholder="Steps and conditions used for this run"></textarea></div>
+                            <div class="research-field"><label for="experiment-environment">Environment *</label><textarea id="experiment-environment" name="environment" rows="3" required placeholder="OS, hardware, Python and library versions"></textarea></div>
+                            <div class="research-field"><label for="experiment-parameters">Parameters</label><textarea id="experiment-parameters" name="parameters" rows="3" placeholder="Learning rate, epochs, batch size, etc."></textarea></div>
+                            <div class="research-field research-field-wide"><label for="experiment-notes">Notes</label><textarea id="experiment-notes" name="notes" rows="2" placeholder="Deviations, problems or observations"></textarea></div>
+                        </div>
+                    </details>
+                </div>
+                <div class="tracking-actions"><button type="submit" id="experiment-save">Save experiment run</button><button type="button" id="experiment-cancel" hidden>Cancel edit</button></div>
+                <p id="experiment-message" role="status" aria-live="polite"></p>
+            </form>
+        </dialog>
+
+        <div class="tracking-list-heading"><h3>Experiment run history</h3><input id="experiment-search" type="search" placeholder="Search runs..." aria-label="Search experiment runs"></div>
+        <p id="experiment-empty" class="tracking-empty-state">Select a project to explore its experiment runs.</p>
         <div id="experiment-record-list" class="tracking-record-grid"></div>
     </article>
 </section>
 
 <!-- 4. Reviewer Feedback Resolution Tracker -->
 <section id="feedback-resolution" class="page" hidden>
-    <article class="research-feature-card">
+    <article class="research-feature-card tracking-workspace">
         <header class="research-feature-header">
-            <p class="research-eyebrow">RESEARCH TOOLS</p>
-            <h2>Reviewer Feedback Resolution Tracker</h2>
-            <p>Track reviewer and supervisor comments, response plans, deadlines and completed revisions.</p>
+            <p class="research-eyebrow">RESEARCH TOOLS · REVISION WORKSPACE</p>
+            <h2>Feedback Resolution Tracker</h2>
+            <p>See every review item at a glance, move revisions across the board and keep the evidence of completed changes.</p>
         </header>
 
-        <form id="feedback-form" class="research-feature-form">
-            <input type="hidden" name="id" value="">
-
-            <div class="research-fields-grid">
-                <div class="research-field">
-                    <label for="feedback-project">Research Project *</label>
-                    <select id="feedback-project" name="project_id" required></select>
-                </div>
-
-                <div class="research-field">
-                    <label for="feedback-source">Source *</label>
-                    <select id="feedback-source" name="source" required>
-                        <option value="">Select source</option>
-                        <option>Reviewer</option>
-                        <option>Supervisor</option>
-                        <option>Meeting</option>
-                        <option>Other</option>
-                    </select>
-                </div>
-
-                <div class="research-field">
-                    <label for="feedback-date">Received Date *</label>
-                    <input id="feedback-date" name="received_date" type="date" required>
-                </div>
-
-                <div class="research-field">
-                    <label for="feedback-priority">Priority *</label>
-                    <select id="feedback-priority" name="priority" required>
-                        <option value="">Select priority</option>
-                        <option>Low</option>
-                        <option>Medium</option>
-                        <option>High</option>
-                        <option>Critical</option>
-                    </select>
-                </div>
-
-                <div class="research-field">
-                    <label for="feedback-owner">Owner *</label>
-                    <input id="feedback-owner" name="owner" required maxlength="250" placeholder="Team member responsible">
-                </div>
-
-                <div class="research-field">
-                    <label for="feedback-status">Status *</label>
-                    <select id="feedback-status" name="status" required>
-                        <option>Open</option>
-                        <option>In progress</option>
-                        <option>Waiting for review</option>
-                        <option>Resolved</option>
-                        <option>Blocked</option>
-                    </select>
-                </div>
-
-                <div class="research-field">
-                    <label for="feedback-due-date">Due Date</label>
-                    <input id="feedback-due-date" name="due_date" type="date">
-                </div>
-
-                <div class="research-field">
-                    <label for="feedback-evidence">Evidence Link</label>
-                    <input id="feedback-evidence" name="evidence_link" type="url" placeholder="Updated paper, commit or response letter">
-                </div>
-
-                <div class="research-field">
-                    <label for="feedback-comment">Comment Summary *</label>
-                    <textarea id="feedback-comment" name="comment_summary" rows="4" required placeholder="What did the reviewer or supervisor ask you to change?"></textarea>
-                </div>
-
-                <div class="research-field">
-                    <label for="feedback-plan">Response Plan *</label>
-                    <textarea id="feedback-plan" name="response_plan" rows="4" required placeholder="How will your team address this comment?"></textarea>
-                </div>
-
-                <div class="research-field">
-                    <label for="feedback-resolution-note">Resolution Note</label>
-                    <textarea id="feedback-resolution-note" name="resolution_note" rows="4" placeholder="What was changed and why?"></textarea>
-                </div>
-            </div>
-
-            <div class="tracking-actions">
-                <button type="submit" id="feedback-save">Save Feedback</button>
-                <button type="button" id="feedback-cancel" hidden>Cancel Edit</button>
-            </div>
-            <p id="feedback-message" role="status"></p>
-        </form>
-
-        <div class="tracking-list-heading">
-            <h3>Feedback Records</h3>
-            <input id="feedback-search" type="search" placeholder="Search feedback...">
+        <div class="tracking-toolbar">
+            <label class="tracking-project-control" for="feedback-project">Research project
+                <select id="feedback-project" class="tracking-project-select" aria-label="Filter feedback by research project"></select>
+            </label>
+            <button type="button" id="feedback-open-form" class="tracking-primary-action">＋ Add feedback item</button>
         </div>
-        <p id="feedback-empty">No feedback records yet. Add your first feedback above.</p>
-        <div id="feedback-record-list" class="tracking-record-grid"></div>
-    </article>
-</section>
+        <div id="feedback-visual-dashboard" class="tracking-visual-dashboard" aria-live="polite"></div>
+        <p id="feedback-workspace-status" class="tracking-workspace-status" role="status" aria-live="polite"></p>
 
-<!-- 5. Citation Manager -->
-<section id="citation-manager" class="page" hidden>
-    <article class="card">
-        <h2>Citation & Reference Manager</h2>
-        <div data-feature-root="citation-manager"></div>
-        <p id="citation-manager-status" role="status"></p>
+        <dialog id="feedback-dialog" class="tracking-dialog" aria-labelledby="feedback-dialog-title">
+            <div class="tracking-dialog-heading">
+                <div><p class="research-eyebrow">FEEDBACK ENTRY</p><h3 id="feedback-dialog-title">Add feedback item</h3></div>
+                <button type="button" id="feedback-dialog-close" class="tracking-dialog-close" aria-label="Close feedback form">×</button>
+            </div>
+            <form id="feedback-form" class="research-feature-form">
+                <input type="hidden" name="id" value="">
+                <input type="hidden" name="project_id" value="">
+                <div class="research-fields-grid">
+                    <div class="research-field"><label for="feedback-source">Source *</label><select id="feedback-source" name="source" required><option value="">Select source</option><option>Reviewer</option><option>Supervisor</option><option>Meeting</option><option>Other</option></select></div>
+                    <div class="research-field"><label for="feedback-date">Received Date *</label><input id="feedback-date" name="received_date" type="date" required></div>
+                    <div class="research-field"><label for="feedback-priority">Priority *</label><select id="feedback-priority" name="priority" required><option value="">Select priority</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></div>
+                    <div class="research-field"><label for="feedback-owner">Owner *</label><input id="feedback-owner" name="owner" required maxlength="250" placeholder="Responsible team member"></div>
+                    <div class="research-field"><label for="feedback-status">Status *</label><select id="feedback-status" name="status" required><option>Open</option><option>In progress</option><option>Waiting for review</option><option>Resolved</option><option>Blocked</option></select></div>
+                    <div class="research-field"><label for="feedback-due-date">Due Date</label><input id="feedback-due-date" name="due_date" type="date"></div>
+                    <div class="research-field research-field-wide"><label for="feedback-comment">Reviewer / Supervisor Comment *</label><textarea id="feedback-comment" name="comment_summary" rows="3" required placeholder="What needs to change?"></textarea></div>
+                    <div class="research-field research-field-wide"><label for="feedback-plan">Response Plan *</label><textarea id="feedback-plan" name="response_plan" rows="3" required placeholder="How will the team address it?"></textarea></div>
+                    <details class="tracking-advanced-fields research-field-wide"><summary>Resolution evidence <span>Complete when the revision is ready</span></summary><div class="research-fields-grid"><div class="research-field"><label for="feedback-evidence">Evidence Link</label><input id="feedback-evidence" name="evidence_link" type="url" placeholder="Updated paper, commit or response letter"></div><div class="research-field"><label for="feedback-resolution-note">Resolution Note</label><textarea id="feedback-resolution-note" name="resolution_note" rows="3" placeholder="What changed and why?"></textarea></div></div></details>
+                </div>
+                <div class="tracking-actions"><button type="submit" id="feedback-save">Save feedback item</button><button type="button" id="feedback-cancel" hidden>Cancel edit</button></div>
+                <p id="feedback-message" role="status" aria-live="polite"></p>
+            </form>
+        </dialog>
+
+        <div class="tracking-list-heading"><h3>Feedback workflow board</h3><input id="feedback-search" type="search" placeholder="Search feedback..." aria-label="Search feedback"></div>
+        <p id="feedback-empty" class="tracking-empty-state">Select a project to view feedback items. Drag a card to update its status.</p>
+        <div id="feedback-record-list" class="tracking-kanban-board" aria-label="Feedback status board"></div>
     </article>
 </section>
 
@@ -1376,39 +1263,12 @@
     </article>
 </section>
 
-<!-- 7. Research Gap Tracker -->
-<section id="research-gap-tracker" class="page" hidden>
-    <article class="card">
-        <h2>Research Gap Tracker</h2>
-        <div data-feature-root="research-gap-tracker"></div>
-        <p id="research-gap-tracker-status" role="status"></p>
-    </article>
-</section>
-
-<!-- 8. Research Question Map -->
-<section id="research-question-map" class="page" hidden>
-    <article class="card">
-        <h2>Research Question Map</h2>
-        <div data-feature-root="research-question-map"></div>
-        <p id="research-question-map-status" role="status"></p>
-    </article>
-</section>
-
 <!-- 9. Dataset Registry -->
 <section id="dataset-registry" class="page" hidden>
     <article class="card">
         <h2>Dataset Registry</h2>
         <div data-feature-root="dataset-registry"></div>
         <p id="dataset-registry-status" role="status"></p>
-    </article>
-</section>
-
-<!-- 10. Task Dependency Map -->
-<section id="task-dependencies" class="page" hidden>
-    <article class="card">
-        <h2>Task Dependency Map</h2>
-        <div data-feature-root="task-dependencies"></div>
-        <p id="task-dependencies-status" role="status"></p>
     </article>
 </section>
 
@@ -1438,33 +1298,6 @@
         <p id="research-budget-status" role="status"></p>
     </article>
 </section>
-
-<!-- 14. Project Export -->
-<section id="project-export" class="page" hidden>
-    <article class="card">
-        <h2>Project Export & Handover</h2>
-        <div data-feature-root="project-export"></div>
-        <p id="project-export-status" role="status"></p>
-    </article>
-</section>
-
-<!-- 15. Data Access -->
-<section id="data-access-settings" class="page" hidden>
-    <article class="card">
-        <h2>Data Access & Embargo Settings</h2>
-        <div data-feature-root="data-access-settings"></div>
-        <p id="data-access-settings-status" role="status"></p>
-    </article>
-</section>
-
-<!-- 16. Research Impact -->
-<section id="research-impact" class="page" hidden>
-    <article class="card">
-        <h2>Research Impact Tracker</h2>
-        <div data-feature-root="research-impact"></div>
-        <p id="research-impact-status" role="status"></p>
-    </article>
-</section>
 <footer>
     ResearchBridge · Student workspace
     <p>Search students, send invitations and build your research team.</p>
@@ -1487,9 +1320,11 @@
        <script src="/assets/proposal.js" defer></script>
        <script src="/assets/ethics.js" defer></script>
        <link rel="stylesheet" href="/assets/student-research-features.css">
+       <link rel="stylesheet" href="/assets/project-research-tools.css?v=20261205-visual-workspaces">
 <link rel="stylesheet" href="/assets/team-profile-polish.css?v=20261117-burgundy-pink">
    <script src="/assets/student-research-features.js" defer></script>
-   <script src="/assets/research-tracking.js" defer></script>
+   <script src="/assets/project-research-tools.js?v=20261205-visual-workspaces" defer></script>
+   <script src="/assets/research-tracking.js?v=20261205-visual-workspaces" defer></script>
 <script src="/assets/advanced-research.js?v=20261127-portal" defer></script>
 <script src="/assets/academic-profile.js?v=20261117-required" defer></script>
 </body>

@@ -271,6 +271,7 @@ func (a *App) createProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if e = a.ensureProjectChatChannels(id, u.ID); e != nil {
+		println("CHAT CHANNEL ERROR:", e.Error())
 		fail(w, 500, "Project was created, but its communication channels could not be initialized. Open Communication to retry.")
 		return
 	}
@@ -303,7 +304,7 @@ func (a *App) submitProject(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "Choose a supervisor and enter an abstract (20–6000 characters).")
 		return
 	}
-	result, e := a.db.Exec(`UPDATE projects SET teacher_id=?,abstract=?,status='submitted',updated_at=? WHERE id=? AND student_id=? AND status IN ('draft','changes_requested') AND EXISTS(SELECT 1 FROM users WHERE id=? AND role='teacher' AND verified=1)`, p.TeacherID, p.Abstract, time.Now().Unix(), id, u.ID, p.TeacherID)
+	result, e := a.db.Exec(`UPDATE projects SET teacher_id=?,abstract=?,status='submitted',supervision_status='pending',updated_at=? WHERE id=? AND student_id=? AND status IN ('draft','changes_requested') AND EXISTS(SELECT 1 FROM users WHERE id=? AND role='teacher' AND verified=1)`, p.TeacherID, p.Abstract, time.Now().Unix(), id, u.ID, p.TeacherID)
 	if e != nil {
 		fail(w, 500, "Could not submit proposal.")
 		return
@@ -317,8 +318,8 @@ func (a *App) submitProject(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "Proposal was submitted, but communication access could not be synchronized.")
 		return
 	}
-	a.notifyProject(id, u.ID, "request", "New proposal ready for supervision: review requested")
-	reply(w, 200, map[string]string{"message": "Proposal submitted to your supervisor."})
+	a.startSupervisionRequestNotifications(id, u.ID, p.TeacherID)
+	reply(w, 200, map[string]string{"message": "Proposal submitted to your supervisor. A supervision request notification has been sent."})
 }
 func (a *App) reviewProject(w http.ResponseWriter, r *http.Request) {
 	u, e := a.user(r)
@@ -377,10 +378,23 @@ func (a *App) reviewProject(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "Proposal unavailable or already reviewed.")
 		return
 	}
+	// Approving the full proposal also settles the supervision request, so the
+	// two states cannot disagree (a stale "pending" would hide the approval).
+	if p.Status == "approved" {
+		if _, e = tx.Exec("UPDATE projects SET supervision_status='accepted' WHERE id=? AND teacher_id=? AND COALESCE(supervision_status,'none') IN ('none','pending')", id, u.ID); e != nil {
+			fail(w, 500, "Could not save review.")
+			return
+		}
+	}
 	if e = tx.Commit(); e != nil {
 		fail(w, 500, "Could not save review.")
 		return
 	}
+	// A teacher response ends the pending reminder cycle for this request.
+	_, _ = a.db.Exec(
+		"UPDATE supervision_request_reminders SET resolved_at=? WHERE project_id=? AND teacher_id=? AND resolved_at=0",
+		time.Now().Unix(), id, u.ID,
+	)
 	a.notifyProjectTeam(id, u.ID, "submission", "Full proposal review: "+p.Status)
 	reply(w, 200, map[string]string{"message": "Review saved and shared with the student."})
 }

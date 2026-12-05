@@ -30,12 +30,12 @@ func (a *App) startSupervisionRequestNotifications(projectID, studentID, teacher
 	now := time.Now().Unix()
 
 	_, err := a.db.Exec(`
-		INSERT INTO researchbridge.supervision_request_reminders
-		(project_id, teacher_id, last_notified_at, resolved_at)
+		INSERT INTO supervision_request_reminders
+		(project_id, teacher_id, last_sent_at, resolved_at)
 		VALUES (?, ?, ?, 0)
 		ON CONFLICT(project_id) DO UPDATE SET
 			teacher_id = excluded.teacher_id,
-			last_notified_at = excluded.last_notified_at,
+			last_sent_at = excluded.last_sent_at,
 			resolved_at = 0
 	`, projectID, teacherID, now)
 
@@ -71,12 +71,12 @@ func (a *App) sendDueSupervisionReminders() {
 
 	rows, err := a.db.Query(`
 		SELECT r.project_id, r.teacher_id, p.student_id, p.title
-		FROM researchbridge.supervision_request_reminders r
+		FROM supervision_request_reminders r
 		JOIN projects p ON p.id = r.project_id
 		WHERE p.supervision_status = 'pending'
 		  AND p.teacher_id = r.teacher_id
 		  AND r.resolved_at = 0
-		  AND r.last_notified_at <= ?
+		  AND r.last_sent_at <= ?
 	`, cutoff)
 
 	if err != nil {
@@ -116,12 +116,12 @@ func (a *App) sendDueSupervisionReminders() {
 	for _, item := range due {
 		// Compare-and-set prevents duplicate claims.
 		result, err := a.db.Exec(`
-			UPDATE researchbridge.supervision_request_reminders
-			SET last_notified_at = ?
+			UPDATE supervision_request_reminders
+			SET last_sent_at = ?
 			WHERE project_id = ?
 			  AND teacher_id = ?
 			  AND resolved_at = 0
-			  AND last_notified_at <= ?
+			  AND last_sent_at <= ?
 			  AND EXISTS (
 				SELECT 1 FROM projects p
 				WHERE p.id = ?

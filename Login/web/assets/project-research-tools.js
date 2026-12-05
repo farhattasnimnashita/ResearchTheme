@@ -2,20 +2,8 @@
 
 (() => {
     const definitions = {
-        "citation-manager": {
-            intro: "Manage citation details for papers already saved in Literature Review Matrix. Paper title, authors, year, DOI and URL are reused there, so you do not need to enter them twice.",
-            fields: [
-                { key: "paper_id", label: "Source paper from Literature Review Matrix", type: "paper", required: true },
-                { key: "source_type", label: "Source Type", type: "select", required: true, options: ["Journal article", "Conference paper", "Book", "Book chapter", "Thesis", "Dataset", "Website", "Preprint", "Other"] },
-                { key: "volume_issue_pages", label: "Volume / Issue / Pages", type: "text", placeholder: "e.g. Vol. 12, Issue 3, pp. 20–35" },
-                { key: "accessed_date", label: "Accessed Date", type: "date", hint: "Use this for online sources where an access date is relevant." },
-                { key: "citation_style", label: "Citation Style", type: "select", required: true, options: ["IEEE", "APA 7", "ACM", "Chicago", "Harvard", "Other"] },
-                { key: "bibtex", label: "Verified BibTeX Entry / Citation", type: "textarea", rows: 4, hint: "Paste a verified entry. ResearchBridge does not invent or verify bibliographic details." },
-                { key: "notes", label: "Notes — which research claim does this source support?", type: "textarea", rows: 3 }
-            ]
-        },
         "risk-decision-log": {
-            intro: "Keep research risks and team decisions in one log. Record evidence and rationale honestly; do not present unverified assumptions as confirmed outcomes.",
+            intro: "Use this only when a new risk appears or the team makes a decision. Existing tasks, milestones and feedback stay in their own workspaces; this log stores risk level, mitigation and decision rationale so the team can review them later.",
             fields: [
                 { key: "title", label: "Title", type: "text", required: true, placeholder: "Short risk or decision name" },
                 { key: "entry_type", label: "Entry Type", type: "select", required: true, options: ["Risk", "Decision"] },
@@ -24,23 +12,9 @@
                 { key: "impact", label: "Impact", type: "select", options: ["Low", "Medium", "High", "Critical", "Not applicable"] },
                 { key: "mitigation", label: "Mitigation / Alternative Plan", type: "textarea", rows: 3 },
                 { key: "decision_rationale", label: "Decision Rationale", type: "textarea", rows: 3 },
-                { key: "owner", label: "Owner", type: "text", placeholder: "Responsible team member" },
+                { key: "owner", label: "Responsible Team Member", type: "member" },
                 { key: "status", label: "Status", type: "select", required: true, options: ["Open", "Monitoring", "Mitigated", "Decided", "Closed"] },
                 { key: "review_date", label: "Review Date", type: "date" }
-            ]
-        },
-        "research-gap-tracker": {
-            intro: "Turn literature observations into evidence-backed gap records. A gap should be supported by reviewed papers, not simply by something the team has not studied yet.",
-            fields: [
-                { key: "title", label: "Gap Title", type: "text", required: true, placeholder: "What is not yet sufficiently known?" },
-                { key: "source_papers", label: "Source Papers", type: "textarea", rows: 3, hint: "List paper titles or their Literature Review record IDs." },
-                { key: "existing_evidence", label: "Existing Evidence", type: "textarea", rows: 3 },
-                { key: "missing_evidence", label: "Missing Evidence", type: "textarea", required: true, rows: 3 },
-                { key: "importance", label: "Importance", type: "select", required: true, options: ["Low", "Medium", "High"] },
-                { key: "feasibility", label: "Feasibility", type: "select", options: ["Low", "Medium", "High", "Needs assessment"] },
-                { key: "proposed_approach", label: "Proposed Approach", type: "textarea", rows: 3 },
-                { key: "status", label: "Status", type: "select", required: true, options: ["New", "Under discussion", "Selected", "In progress", "Addressed", "Not proceeding"] },
-                { key: "owner", label: "Owner", type: "text" }
             ]
         },
         "research-question-map": {
@@ -60,7 +34,7 @@
             ]
         },
         "dataset-registry": {
-            intro: "Record dataset provenance, version, licence, consent basis and handling restrictions. Do not publish sensitive or confidential dataset links to people who are not authorised.",
+            intro: "A shared catalogue of datasets actually used by this project. Add each dataset once, then update its version or quality notes when it changes. Do not re-enter experiment results or task progress here.",
             fields: [
                 { key: "title", label: "Dataset Name / Registry ID", type: "text", required: true },
                 { key: "description", label: "Description", type: "textarea", required: true, rows: 3 },
@@ -87,7 +61,7 @@
             ]
         },
         "team-workload": {
-            intro: "Estimate capacity for a reporting period. Open task counts and completed work are calculated from existing assigned project tasks, not re-entered here.",
+            intro: "Live workload overview. Assigned tasks, completed work and remaining work are calculated from the existing Milestones & Tasks workspace. No manual form or duplicate task entry is needed.",
             fields: [
                 { key: "member_id", label: "Team Member", type: "member", required: true },
                 { key: "role", label: "Role / Work Area", type: "text", placeholder: "Writing, data analysis, experiment..." },
@@ -99,7 +73,7 @@
             ]
         },
         "authorship-agreement": {
-            intro: "Record each contributor's proposed order and actual contributions. Only the selected member can mark their own record as Agreed.",
+            intro: "Settle paper authorship once with the team. Reuse confirmed project members, record each person's contribution and proposed author order, then update the agreement only if the team decision changes.",
             fields: [
                 { key: "member_id", label: "Member Name", type: "member", required: true },
                 { key: "proposed_order", label: "Proposed Author Order", type: "number", required: true, min: 1, step: 1 },
@@ -112,7 +86,7 @@
             ]
         },
         "research-budget": {
-            intro: "Track estimates separately from actual expenses. Leave Actual Cost blank until the amount is known, and use one currency consistently for the project.",
+            intro: "Project-level research spending. Add an item only when a cost is planned or incurred; the dashboard totals estimated and actual spending by currency. Update the same item instead of creating a duplicate.",
             fields: [
                 { key: "title", label: "Item Name", type: "text", required: true },
                 { key: "category", label: "Category", type: "select", required: true, options: ["Equipment", "Software / cloud", "Travel", "Printing / publication", "Data collection", "Other"] },
@@ -183,9 +157,7 @@
     };
 
     const labels = {
-        "citation-manager": "Citation & Reference Manager",
         "risk-decision-log": "Risk Register & Decision Log",
-        "research-gap-tracker": "Research Gap Tracker",
         "research-question-map": "Research Question Map",
         "dataset-registry": "Dataset Registry",
         "task-dependencies": "Task Dependency Map",
@@ -243,8 +215,6 @@
             api(`/api/workspace/${projectID}/records`).then(value => {
                 ctx.tasks = (Array.isArray(value) ? value : []).filter(item => item.kind === "task" || item.kind === "milestone");
             }).catch(() => {}),
-            api(`/api/research-tools/citation-sources?project_id=${projectID}`).then(value => { ctx.papers = Array.isArray(value) ? value : []; }).catch(() => {}),
-            api(`/api/research-tools/research-gap-tracker?project_id=${projectID}`).then(value => { ctx.gaps = Array.isArray(value) ? value : []; }).catch(() => {}),
             api(`/api/research-tools/research-question-map?project_id=${projectID}`).then(value => { ctx.questions = Array.isArray(value) ? value : []; }).catch(() => {})
         ]);
         contexts.set(projectID, ctx);
@@ -344,9 +314,10 @@
     }
 
     function createRecordCard(feature, record, ctx, refresh) {
-        const card = el("article", "rt-record-card");
+        const card = el("article", `rt-record-card${feature === "dataset-registry" ? " rt-dataset-card" : feature === "authorship-agreement" ? " rt-author-record-card" : ""}`);
         const header = el("div", "rt-record-heading");
-        header.append(el("h3", "", record.title || labels[feature]), el("span", "rt-record-badge", labels[feature]));
+        const badgeText = feature === "dataset-registry" ? (record.fields?.sensitivity || "Dataset") : feature === "authorship-agreement" ? (record.fields?.agreement_status || "Proposed") : labels[feature];
+        header.append(el("h3", "", record.title || labels[feature]), el("span", `rt-record-badge${feature === "dataset-registry" ? ` sensitivity-badge sensitivity-${safe(record.fields?.sensitivity).toLowerCase()}` : ""}`, badgeText));
         card.appendChild(header);
         if (feature === "citation-manager") {
             const paper = ctx.papers.find(item => String(item.id) === String(record.fields?.paper_id));
@@ -377,6 +348,11 @@
             details.append(dt, dd);
         });
         if (details.children.length) card.appendChild(details);
+        if (feature === "dataset-registry") {
+            const source = safeExternalLink(record.fields?.source_url, "Open dataset source ↗");
+            if (source) card.appendChild(source);
+            if (record.fields?.version) card.appendChild(el("span", "rt-dataset-version", `Version · ${record.fields.version}`));
+        }
         if (feature === "team-workload") {
             const memberID = safe(record.fields.member_id);
             const assigned = ctx.tasks.filter(task => String(task.assignee_id) === memberID);
@@ -391,9 +367,7 @@
                 const meter = el("div", "rt-workload-meter");
                 meter.appendChild(el("div", "rt-workload-meter-label", `${estimated} / ${capacity} hours planned (${Math.round(estimated / capacity * 100)}% of capacity)`));
                 const track = el("div", "rt-workload-track");
-                const fill = el("span", "rt-workload-fill" + (estimated > capacity ? " is-over" : ""));
-                fill.style.width = `${percent}%`;
-                track.appendChild(fill);
+                track.appendChild(visualProgress(percent, 100, "rt-workload-native-progress" + (estimated > capacity ? " is-over" : ""), "Planned hours as a percentage of capacity"));
                 meter.appendChild(track);
                 if (estimated > capacity) meter.appendChild(el("small", "rt-workload-warning", "Planned hours exceed the stated capacity."));
                 card.appendChild(meter);
@@ -428,6 +402,237 @@
         return card;
     }
 
+    function visualProgress(value, max, className, label) {
+        const progress = document.createElement("progress");
+        progress.className = className || "rt-native-progress";
+        progress.max = Math.max(1, Number(max) || 1);
+        progress.value = Math.max(0, Math.min(progress.max, Number(value) || 0));
+        if (label) progress.setAttribute("aria-label", label);
+        return progress;
+    }
+
+    function workloadRing(percent) {
+        const wrapper = el("div", "rt-workload-ring");
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 80 80");
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", `${percent}% of assigned work completed`);
+        const base = document.createElementNS(ns, "circle");
+        base.setAttribute("cx", "40"); base.setAttribute("cy", "40"); base.setAttribute("r", "32"); base.setAttribute("class", "rt-ring-base");
+        const value = document.createElementNS(ns, "circle");
+        value.setAttribute("cx", "40"); value.setAttribute("cy", "40"); value.setAttribute("r", "32"); value.setAttribute("class", "rt-ring-value");
+        const circumference = 2 * Math.PI * 32;
+        value.setAttribute("stroke-dasharray", String(circumference));
+        value.setAttribute("stroke-dashoffset", String(circumference * (1 - percent / 100)));
+        value.setAttribute("transform", "rotate(-90 40 40)");
+        svg.append(base, value);
+        wrapper.append(svg, el("strong", "", `${percent}%`));
+        return wrapper;
+    }
+
+    function visualMetric(label, value, note, icon) {
+        const card = el("article", "rt-visual-metric");
+        const head = el("div", "rt-visual-metric-head");
+        head.append(el("span", "rt-visual-icon", icon || "✦"), el("span", "rt-visual-metric-label", label));
+        card.append(head, el("strong", "rt-visual-metric-value", value), el("small", "rt-visual-metric-note", note || ""));
+        return card;
+    }
+
+    function safeExternalLink(value, label) {
+        if (!value) return null;
+        try {
+            const url = new URL(value);
+            if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+            const link = el("a", "rt-source-link", label || "Open source ↗");
+            link.href = url.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            return link;
+        } catch { return null; }
+    }
+
+    function riskRank(value, kind) {
+        const normalized = safe(value).toLowerCase();
+        if (kind === "impact") {
+            return ({ low: 1, medium: 2, high: 3, critical: 4 })[normalized] || 0;
+        }
+        return ({ low: 1, medium: 2, high: 3 })[normalized] || 0;
+    }
+
+    function renderFeatureVisuals(instance, matches) {
+        const { feature, visuals } = instance;
+        if (!visuals) return;
+        visuals.replaceChildren();
+        const records = instance.records;
+        if (feature === "risk-decision-log") {
+            const risks = records.filter(record => safe(record.fields?.entry_type).toLowerCase() === "risk");
+            const decisions = records.filter(record => safe(record.fields?.entry_type).toLowerCase() === "decision");
+            const highRisks = risks.filter(record => riskRank(record.fields?.likelihood, "likelihood") * riskRank(record.fields?.impact, "impact") >= 6).length;
+            const monitoring = risks.filter(record => safe(record.fields?.status).toLowerCase() === "monitoring").length;
+            const metrics = el("div", "rt-visual-metric-grid");
+            metrics.append(
+                visualMetric("Tracked risks", risks.length, "Risks registered for this project", "⚑"),
+                visualMetric("High exposure", highRisks, "High-scoring likelihood × impact", "◈"),
+                visualMetric("Being monitored", monitoring, "Risks with monitoring status", "◷"),
+                visualMetric("Team decisions", decisions.length, "Documented research decisions", "✓")
+            );
+            visuals.appendChild(metrics);
+
+            const grid = el("div", "rt-risk-visual-grid");
+            const heatPanel = el("section", "rt-visual-panel rt-risk-heat-panel");
+            heatPanel.append(el("span", "rt-visual-kicker", "RISK MAP"), el("h3", "", "Likelihood × impact"), el("p", "rt-visual-description", "Select a cell to focus the record list on risks at that exposure level."));
+            const heatmap = el("div", "rt-risk-heatmap");
+            heatmap.appendChild(el("span", "rt-risk-axis-label", "Impact ↓ / Likelihood →"));
+            ["Low", "Medium", "High"].forEach(label => heatmap.appendChild(el("span", "rt-risk-column-label", label)));
+            ["Critical", "High", "Medium", "Low"].forEach(impact => {
+                heatmap.appendChild(el("span", "rt-risk-row-label", impact));
+                ["Low", "Medium", "High"].forEach(likelihood => {
+                    const cellRisks = risks.filter(record => safe(record.fields?.impact).toLowerCase() === impact.toLowerCase() && safe(record.fields?.likelihood).toLowerCase() === likelihood.toLowerCase());
+                    const score = riskRank(impact, "impact") * riskRank(likelihood, "likelihood");
+                    const severity = score >= 8 ? "is-high" : score >= 4 ? "is-medium" : "is-low";
+                    const cell = el("button", `rt-risk-cell ${severity}`, String(cellRisks.length));
+                    cell.type = "button";
+                    cell.title = `${impact} impact, ${likelihood} likelihood: ${cellRisks.length} risk(s)`;
+                    cell.setAttribute("aria-label", cell.title);
+                    if (instance.visualFilter?.likelihood === likelihood && instance.visualFilter?.impact === impact) cell.classList.add("is-selected");
+                    cell.addEventListener("click", () => {
+                        const same = instance.visualFilter?.likelihood === likelihood && instance.visualFilter?.impact === impact;
+                        instance.visualFilter = same ? null : { likelihood, impact };
+                        instance.renderRecords?.();
+                    });
+                    heatmap.appendChild(cell);
+                });
+            });
+            heatPanel.appendChild(heatmap);
+            const legend = el("div", "rt-risk-legend");
+            legend.append(el("span", "is-low", "Low"), el("span", "is-medium", "Moderate"), el("span", "is-high", "High"));
+            heatPanel.appendChild(legend);
+            if (instance.visualFilter) {
+                const clearFilter = el("button", "rt-visual-filter is-active", "Clear heatmap filter ×");
+                clearFilter.type = "button";
+                clearFilter.addEventListener("click", () => { instance.visualFilter = null; instance.renderRecords?.(); });
+                heatPanel.appendChild(clearFilter);
+            }
+
+            const decisionPanel = el("section", "rt-visual-panel rt-decision-panel");
+            decisionPanel.append(el("span", "rt-visual-kicker", "DECISION JOURNAL"), el("h3", "", "Recent team decisions"));
+            const recentDecisions = decisions.slice().sort((a, b) => Number(b.updated_at || b.created_at || 0) - Number(a.updated_at || a.created_at || 0)).slice(0, 4);
+            if (!recentDecisions.length) decisionPanel.appendChild(el("p", "rt-visual-empty", "Documented decisions will appear here as a visual timeline."));
+            recentDecisions.forEach(record => {
+                const item = el("article", "rt-decision-timeline-item");
+                item.append(el("span", "rt-timeline-dot"), el("strong", "", record.title || "Research decision"), el("p", "", record.fields?.decision_rationale || record.fields?.description || "No rationale recorded."));
+                decisionPanel.appendChild(item);
+            });
+            grid.append(heatPanel, decisionPanel);
+            visuals.appendChild(grid);
+            return;
+        }
+
+        if (feature === "dataset-registry") {
+            const counts = { Public: 0, Internal: 0, Confidential: 0, Sensitive: 0 };
+            records.forEach(record => {
+                const key = Object.keys(counts).find(item => item.toLowerCase() === safe(record.fields?.sensitivity).toLowerCase());
+                if (key) counts[key] += 1;
+            });
+            const versionCount = new Set(records.map(record => safe(record.fields?.version).trim()).filter(Boolean)).size;
+            const privateCount = counts.Confidential + counts.Sensitive;
+            const metrics = el("div", "rt-visual-metric-grid");
+            metrics.append(
+                visualMetric("Registered datasets", records.length, "Project data sources catalogued", "▤"),
+                visualMetric("Versions recorded", versionCount, "Distinct release/version labels", "◷"),
+                visualMetric("Restricted datasets", privateCount, "Confidential or sensitive", "◈")
+            );
+            visuals.appendChild(metrics);
+            const panel = el("section", "rt-visual-panel rt-dataset-overview");
+            panel.append(el("span", "rt-visual-kicker", "DATA LANDSCAPE"), el("h3", "", "Dataset sensitivity overview"));
+            const total = Math.max(records.length, 1);
+            const stack = el("div", "rt-sensitivity-stack");
+            const sensitivitySVG = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            sensitivitySVG.setAttribute("viewBox", "0 0 300 16");
+            sensitivitySVG.setAttribute("preserveAspectRatio", "none");
+            let sensitivityX = 0;
+            Object.entries(counts).forEach(([label, number]) => {
+                if (!number) return;
+                const segmentWidth = number / total * 300;
+                const segment = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                segment.setAttribute("x", String(sensitivityX)); segment.setAttribute("y", "0");
+                segment.setAttribute("width", String(segmentWidth)); segment.setAttribute("height", "16");
+                segment.setAttribute("class", `sensitivity-${label.toLowerCase()}`);
+                segment.setAttribute("aria-label", `${label}: ${number}`);
+                sensitivitySVG.appendChild(segment);
+                sensitivityX += segmentWidth;
+            });
+            stack.appendChild(sensitivitySVG);
+            panel.appendChild(stack);
+            const legend = el("div", "rt-sensitivity-legend");
+            Object.entries(counts).forEach(([label, number]) => {
+                const item = el("span", "rt-sensitivity-item");
+                item.append(el("i", `sensitivity-dot sensitivity-${label.toLowerCase()}`), `${label} · ${number}`);
+                legend.appendChild(item);
+            });
+            panel.appendChild(legend);
+            panel.appendChild(el("p", "rt-visual-description", "Use the dataset cards below to inspect the source, version, licence and handling notes. Uploads and access permissions remain managed in the Files workspace."));
+            visuals.appendChild(panel);
+            return;
+        }
+
+        if (feature === "authorship-agreement") {
+            const statusCounts = { Agreed: 0, Proposed: 0, "Needs discussion": 0, Disputed: 0, "Not discussed": 0 };
+            records.forEach(record => {
+                const key = Object.keys(statusCounts).find(item => item.toLowerCase() === safe(record.fields?.agreement_status).toLowerCase());
+                if (key) statusCounts[key] += 1;
+            });
+            const agreed = statusCounts.Agreed;
+            const pending = records.length - agreed;
+            const metrics = el("div", "rt-visual-metric-grid");
+            metrics.append(
+                visualMetric("Listed authors", records.length, "Team members in the proposed author list", "♙"),
+                visualMetric("Agreed", agreed, "Members marked as agreed", "✓"),
+                visualMetric("Needs alignment", pending, "Proposed, pending or disputed", "↔")
+            );
+            visuals.appendChild(metrics);
+            const filters = el("div", "rt-visual-filter-row");
+            const filterOptions = ["All", ...Object.keys(statusCounts)];
+            filterOptions.forEach(status => {
+                const button = el("button", "rt-visual-filter", `${status} · ${status === "All" ? records.length : statusCounts[status]}`);
+                button.type = "button";
+                if ((status === "All" && !instance.visualFilter) || (instance.visualFilter === status)) button.classList.add("is-active");
+                button.addEventListener("click", () => { instance.visualFilter = status === "All" ? null : status; instance.renderRecords?.(); });
+                filters.appendChild(button);
+            });
+            visuals.appendChild(filters);
+            const panel = el("section", "rt-visual-panel rt-authorship-panel");
+            panel.append(el("span", "rt-visual-kicker", "AUTHOR ORDER PREVIEW"), el("h3", "", "Contribution lineup"), el("p", "rt-visual-description", "Confirmed project members appear automatically. Saved contribution records add proposed order, roles and agreement status."));
+            const ordered = records.slice().sort((a, b) => (Number(a.fields?.proposed_order) || 9999) - (Number(b.fields?.proposed_order) || 9999));
+            const savedMemberIDs = new Set(ordered.map(record => safe(record.fields?.member_id)));
+            const lineup = el("div", "rt-author-lineup");
+            ordered.forEach(record => {
+                const memberID = safe(record.fields?.member_id);
+                const member = instance.context.members.find(item => safe(item.id ?? item.user_id) === memberID);
+                const name = member?.name || member?.full_name || `Member #${memberID || "?"}`;
+                const card = el("article", "rt-author-card");
+                const number = Number(record.fields?.proposed_order) || "—";
+                const status = record.fields?.agreement_status || "Not discussed";
+                card.append(el("span", "rt-author-order", String(number)), el("strong", "", name), el("span", `rt-author-status status-${safe(status).toLowerCase().replace(/\s+/g, "-")}`, status));
+                const roles = safe(record.fields?.contribution_roles).split(/[,;\n]+/).map(role => role.trim()).filter(Boolean).slice(0, 5);
+                const roleWrap = el("div", "rt-author-roles");
+                roles.forEach(role => roleWrap.appendChild(el("span", "rt-role-chip", role)));
+                if (roles.length) card.appendChild(roleWrap);
+                lineup.appendChild(card);
+            });
+            instance.context.members.filter(member => !savedMemberIDs.has(safe(member.id ?? member.user_id))).forEach(member => {
+                const card = el("article", "rt-author-card is-unrecorded");
+                card.append(el("span", "rt-author-order", "—"), el("strong", "", member.name || member.full_name || "Team member"), el("span", "rt-author-status status-not-recorded", "Contribution not recorded"));
+                card.appendChild(el("div", "rt-author-roles", "Add contribution details when the team agrees on authorship."));
+                lineup.appendChild(card);
+            });
+            if (!lineup.children.length) lineup.appendChild(el("p", "rt-visual-empty", "Confirmed team members will appear here when the project team is available."));
+            panel.appendChild(lineup);
+            visuals.appendChild(panel);
+        }
+    }
+
     function setStatus(feature, message, isError = false) {
         const status = document.getElementById(`${feature}-status`);
         if (status) {
@@ -446,9 +651,14 @@
             if (control.type === "checkbox") control.checked = value === "true";
             else control.value = value;
         });
+        if (record.feature === "risk-decision-log" && instance.controls.get("entry_type")) {
+            instance.controls.get("entry_type").dispatchEvent(new Event("change"));
+        }
         instance.saveButton.textContent = "Update Record";
         instance.cancelButton.hidden = false;
-        instance.form.scrollIntoView({ behavior: "smooth", block: "start" });
+        const panel = instance.form.closest(".rt-form-card");
+        if (panel) panel.hidden = false;
+        if (instance.formDialog && !instance.formDialog.open) instance.formDialog.showModal();
         setStatus(record.feature, "Editing saved record.");
     }
 
@@ -494,11 +704,129 @@
             option.textContent = project.title;
             projectSelect.appendChild(option);
         });
+        const autoLoadVisualProject = ["risk-decision-log", "dataset-registry", "team-workload", "authorship-agreement"].includes(feature);
+        if (projects.length && autoLoadVisualProject) projectSelect.value = String(projects[0].id);
         projectLabel.appendChild(projectSelect);
         projectRow.append(projectLabel, el("span", "rt-project-hint", "Records are saved to the selected project and shared with people who can access that project."));
         root.appendChild(projectRow);
 
+        // Workload is an automatic dashboard derived from existing tasks; it never asks
+        // students to re-enter assignments, hours or progress already stored elsewhere.
+        if (feature === "team-workload") {
+            const dashboard = el("section", "rt-workload-dashboard");
+            const summary = el("div", "rt-workload-summary");
+            const memberGrid = el("div", "rt-workload-member-grid");
+            dashboard.append(summary, memberGrid);
+            root.appendChild(dashboard);
+
+            async function renderWorkload() {
+                summary.replaceChildren();
+                memberGrid.replaceChildren();
+                if (!projectSelect.value) {
+                    summary.appendChild(el("p", "rt-empty", "Choose a project to view the team's live workload."));
+                    return;
+                }
+                const ctx = await loadContext(projectSelect.value, true);
+                const tasks = Array.isArray(ctx.tasks) ? ctx.tasks : [];
+                const members = Array.isArray(ctx.members) ? ctx.members : [];
+                const doneStates = new Set(["completed", "complete", "closed", "approved", "done"]);
+                const total = tasks.length;
+                const completed = tasks.filter(t => doneStates.has(safe(t.status).toLowerCase())).length;
+                const open = total - completed;
+                const metric = (label, value, hint) => {
+                    const card = el("article", "rt-workload-metric");
+                    card.append(el("span", "rt-workload-metric-label", label), el("strong", "rt-workload-metric-value", String(value)), el("small", "", hint));
+                    return card;
+                };
+                const completion = total ? Math.round(completed / total * 100) : 0;
+                summary.append(
+                    metric("Total tasks & milestones", total, "Read from the existing project workspace"),
+                    metric("Completed", completed, `${completion}% of recorded work`, "✓"),
+                    metric("Still open", open, "Pending, in progress or awaiting review")
+                );
+                const distribution = el("section", "rt-workload-distribution");
+                distribution.append(el("div", "rt-workload-distribution-head", "Team task distribution"), el("p", "rt-workload-distribution-copy", `${completed} completed · ${open} still active`));
+                const statusBar = el("div", "rt-workload-status-bar");
+                if (total) {
+                    const statusSVG = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                    statusSVG.setAttribute("viewBox", "0 0 300 14");
+                    statusSVG.setAttribute("preserveAspectRatio", "none");
+                    const doneSegment = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                    doneSegment.setAttribute("x", "0"); doneSegment.setAttribute("y", "0"); doneSegment.setAttribute("width", String(completed / total * 300)); doneSegment.setAttribute("height", "14"); doneSegment.setAttribute("class", "is-done");
+                    doneSegment.setAttribute("aria-label", `${completed} completed`);
+                    const openSegment = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                    openSegment.setAttribute("x", String(completed / total * 300)); openSegment.setAttribute("y", "0"); openSegment.setAttribute("width", String(open / total * 300)); openSegment.setAttribute("height", "14"); openSegment.setAttribute("class", "is-open");
+                    openSegment.setAttribute("aria-label", `${open} remaining`);
+                    statusSVG.append(doneSegment, openSegment);
+                    statusBar.appendChild(statusSVG);
+                }
+                distribution.appendChild(statusBar);
+                dashboard.insertBefore(distribution, memberGrid);
+                if (!members.length) {
+                    memberGrid.appendChild(el("p", "rt-empty", "No confirmed team members were found for this project."));
+                    return;
+                }
+                members.forEach(member => {
+                    const memberID = safe(member.id ?? member.user_id);
+                    const assigned = tasks.filter(task => safe(task.assignee_id ?? task.assigned_to ?? task.owner_id) === memberID);
+                    const finished = assigned.filter(task => doneStates.has(safe(task.status).toLowerCase())).length;
+                    const pending = assigned.length - finished;
+                    const percent = assigned.length ? Math.round(finished / assigned.length * 100) : 0;
+                    const card = el("article", "rt-workload-member");
+                    const head = el("div", "rt-workload-member-head");
+                    head.append(el("h3", "", member.name || member.full_name || "Team member"), el("span", "rt-workload-percent", `${percent}%`));
+                    const ring = workloadRing(percent);
+                    const track = el("div", "rt-workload-track");
+                    track.appendChild(visualProgress(finished, assigned.length, "rt-workload-native-progress", `${finished} of ${assigned.length} tasks completed`));
+                    card.append(head, ring, track, el("p", "", `${assigned.length} assigned · ${finished} completed · ${pending} remaining`));
+                    const titles = assigned.slice(0, 5).map(task => `${task.title} (${task.status || "Open"})`);
+                    if (titles.length) card.appendChild(el("small", "rt-workload-task-list", titles.join(" · ")));
+                    else card.appendChild(el("small", "rt-workload-task-list", "No assigned tasks found in the current workspace data."));
+                    memberGrid.appendChild(card);
+                });
+                if (!tasks.length) memberGrid.appendChild(el("p", "rt-empty", "No tasks or milestones have been created yet. Add them in the Milestones workspace; workload updates automatically here."));
+            }
+            projectSelect.addEventListener("change", renderWorkload);
+            renderWorkload().catch(error => summary.appendChild(el("p", "rt-caution", error.message)));
+            return;
+        }
+
+        const visuals = el("div", "rt-feature-visuals");
+        root.appendChild(visuals);
+        const addButton = el("button", "rt-primary rt-add-record", "＋ Add item");
+        addButton.type = "button";
+        const formDialog = el("dialog", "rt-dialog");
         const formCard = el("section", "rt-form-card");
+        formCard.hidden = false;
+        addButton.addEventListener("click", () => {
+            form.reset();
+            instance.currentID = 0;
+            if (feature === "authorship-agreement") {
+                const memberControl = controls.get("member_id");
+                const orderControl = controls.get("proposed_order");
+                const statusControl = controls.get("agreement_status");
+                if (memberControl && instance.context.members.length) memberControl.value = safe(instance.context.members[0].id ?? instance.context.members[0].user_id);
+                if (orderControl) orderControl.value = String(Math.max(0, ...instance.records.map(item => Number(item.fields?.proposed_order) || 0)) + 1);
+                if (statusControl) statusControl.value = "Proposed";
+            }
+            if (feature === "risk-decision-log" && controls.get("entry_type")) {
+                controls.get("entry_type").value = "Risk";
+                controls.get("entry_type").dispatchEvent(new Event("change"));
+            }
+            saveButton.textContent = "Save Record";
+            cancelButton.hidden = true;
+            formCard.hidden = false;
+            setStatus(feature, "");
+            if (!formDialog.open) formDialog.showModal();
+        });
+        root.append(addButton, formDialog);
+        const dialogHeading = el("div", "rt-dialog-heading");
+        dialogHeading.append(el("div", "rt-dialog-title", feature === "risk-decision-log" ? "Add risk or decision" : feature === "dataset-registry" ? "Register a dataset" : "Update authorship details"));
+        const dialogClose = el("button", "rt-dialog-close", "×");
+        dialogClose.type = "button";
+        dialogClose.setAttribute("aria-label", "Close form");
+        dialogHeading.appendChild(dialogClose);
+        formDialog.appendChild(dialogHeading);
         formCard.append(el("h3", "", "Add a new record"));
         const form = document.createElement("form");
         form.className = "rt-form";
@@ -511,6 +839,26 @@
             grid.appendChild(control.wrapper);
         });
         form.appendChild(grid);
+        if (feature === "risk-decision-log") {
+            const entryType = controls.get("entry_type");
+            const riskControls = ["likelihood", "impact", "mitigation"].map(key => controls.get(key)).filter(Boolean);
+            const rationaleControl = controls.get("decision_rationale");
+            const updateRiskFields = () => {
+                const isRisk = entryType.value === "Risk";
+                riskControls.forEach(control => {
+                    const wrapper = control.closest(".rt-field");
+                    if (wrapper) wrapper.hidden = !isRisk;
+                    if (control.name === "likelihood" || control.name === "impact") control.required = isRisk;
+                });
+                if (rationaleControl) {
+                    const wrapper = rationaleControl.closest(".rt-field");
+                    if (wrapper) wrapper.hidden = isRisk;
+                    rationaleControl.required = !isRisk && entryType.value === "Decision";
+                }
+            };
+            entryType.addEventListener("change", updateRiskFields);
+            updateRiskFields();
+        }
         const actions = el("div", "rt-form-actions");
         const saveButton = el("button", "rt-primary", "Save Record");
         saveButton.type = "submit";
@@ -520,7 +868,7 @@
         actions.append(saveButton, cancelButton);
         form.appendChild(actions);
         formCard.appendChild(form);
-        root.appendChild(formCard);
+        formDialog.appendChild(formCard);
         const listHeader = el("div", "rt-list-header");
         listHeader.append(el("h3", "", "Saved Records"));
         const search = document.createElement("input");
@@ -532,7 +880,7 @@
         const list = el("div", "rt-record-grid");
         root.append(empty, list);
 
-        const instance = { feature, root, form, projectSelect, controls, saveButton, cancelButton, search, empty, list, currentID: 0, records: [], context: ctx };
+        const instance = { feature, root, form, formDialog, visuals, projectSelect, controls, saveButton, cancelButton, search, empty, list, currentID: 0, records: [], context: ctx, visualFilter: null };
         instances.set(feature, instance);
 
         async function loadRecords() {
@@ -553,10 +901,19 @@
 
         function renderRecords() {
             const needle = search.value.trim().toLowerCase();
-            const matches = instance.records.filter(record => JSON.stringify(record).toLowerCase().includes(needle));
+            let matches = instance.records.filter(record => JSON.stringify(record).toLowerCase().includes(needle));
+            if (instance.visualFilter && feature === "risk-decision-log") {
+                matches = matches.filter(record => safe(record.fields?.entry_type).toLowerCase() === "risk" &&
+                    safe(record.fields?.likelihood).toLowerCase() === instance.visualFilter.likelihood.toLowerCase() &&
+                    safe(record.fields?.impact).toLowerCase() === instance.visualFilter.impact.toLowerCase());
+            }
+            if (instance.visualFilter && feature === "authorship-agreement") {
+                matches = matches.filter(record => safe(record.fields?.agreement_status).toLowerCase() === instance.visualFilter.toLowerCase());
+            }
             list.replaceChildren();
+            renderFeatureVisuals(instance, matches);
             empty.hidden = matches.length > 0;
-            empty.textContent = instance.records.length ? "No records match your search." : "No records saved for this project yet. Add the first one above.";
+            empty.textContent = instance.visualFilter ? "No records match this visual filter." : instance.records.length ? "No records match your search." : "No records saved for this project yet.";
             if (feature === "research-budget" && matches.length) {
                 const estimatedTotals = new Map();
                 const actualTotals = new Map();
@@ -576,9 +933,23 @@
             matches.forEach(record => list.appendChild(createRecordCard(feature, record, instance.context, loadRecords)));
         }
 
+        instance.renderRecords = renderRecords;
+
         function resetForm() {
             form.reset();
             instance.currentID = 0;
+            if (feature === "authorship-agreement") {
+                const memberControl = controls.get("member_id");
+                const orderControl = controls.get("proposed_order");
+                const statusControl = controls.get("agreement_status");
+                if (memberControl && instance.context.members.length) memberControl.value = safe(instance.context.members[0].id ?? instance.context.members[0].user_id);
+                if (orderControl) orderControl.value = String(Math.max(0, ...instance.records.map(item => Number(item.fields?.proposed_order) || 0)) + 1);
+                if (statusControl) statusControl.value = "Proposed";
+            }
+            if (feature === "risk-decision-log" && controls.get("entry_type")) {
+                controls.get("entry_type").value = "Risk";
+                controls.get("entry_type").dispatchEvent(new Event("change"));
+            }
             saveButton.textContent = "Save Record";
             cancelButton.hidden = true;
         }
@@ -592,7 +963,10 @@
                 for (const field of definition.fields) {
                     if (!["paper", "member", "task", "gap", "question"].includes(field.type)) continue;
                     const old = controls.get(field.key);
-                    const previousValue = old.value;
+                    let previousValue = old.value;
+                    if (!previousValue && feature === "authorship-agreement" && field.key === "member_id" && fresh.members.length) {
+                        previousValue = safe(fresh.members[0].id ?? fresh.members[0].user_id);
+                    }
                     const replacement = document.createElement("select");
                     replacement.id = old.id;
                     replacement.name = old.name;
@@ -622,14 +996,19 @@
             try {
                 await api(`/api/research-tools/${feature}`, instance.currentID ? "PUT" : "POST", payload);
                 resetForm();
+                if (formDialog.open) formDialog.close();
                 await loadRecords();
                 setStatus(feature, "Record saved successfully.");
             } catch (error) { setStatus(feature, error.message, true); }
             finally { saveButton.disabled = false; }
         });
-        cancelButton.addEventListener("click", () => { resetForm(); setStatus(feature, "Edit cancelled."); });
+        cancelButton.addEventListener("click", () => { resetForm(); if (formDialog.open) formDialog.close(); setStatus(feature, "Edit cancelled."); });
+        dialogClose.addEventListener("click", () => { resetForm(); if (formDialog.open) formDialog.close(); });
+        formDialog.addEventListener("click", event => { if (event.target === formDialog) { resetForm(); formDialog.close(); } });
         projectSelect.addEventListener("change", async () => {
             resetForm();
+            if (formDialog.open) formDialog.close();
+            instance.visualFilter = null;
             if (projectSelect.value) await loadProjectContext();
             await loadRecords();
             setStatus(feature, "");
@@ -641,6 +1020,9 @@
         if (!projects.length) {
             projectSelect.disabled = true;
             empty.textContent = "No accessible research project found. Create or join a project first.";
+        } else if (["risk-decision-log", "dataset-registry", "authorship-agreement"].includes(feature)) {
+            await loadProjectContext();
+            await loadRecords();
         }
     }
 

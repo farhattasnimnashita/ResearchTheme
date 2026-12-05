@@ -1,0 +1,17 @@
+ResearchBridge - ZIP update notes
+
+এই ZIP-এ করা পরিবর্তন:
+1. Supervision reminder SQL থেকে hard-coded `researchbridge.` schema prefix সরানো হয়েছে। PostgreSQL connection-এ search_path `researchbridge` হওয়ায় unqualified table name দুই database mode-এই কাজ করবে।
+2. পুরোনো `/api/projects/{id}/submit` flow-তেও supervision request `pending` করা এবং একই reminder/dashboard/email notification flow চালু করা হয়েছে।
+3. Teacher proposal review দেওয়ার পর reminder schedule resolve করা হয়, যাতে teacher উত্তর দেওয়ার পর daily reminder চলতে না থাকে।
+4. আগে থেকে থাকা route conflict, chat migration test setup, teacher message delete authorization এবং research project ZIP export route-এর fixes অক্ষত রাখা হয়েছে।
+
+যাচাই:
+- `gofmt` সব Go source file-এ চালানো হয়েছে।
+- এই execution environment-এ `go test ./...` সম্পূর্ণ করা যায়নি, কারণ প্রয়োজনীয় Go modules (pgx, x/crypto, modernc/sqlite) download করতে গিয়ে network/DNS access ব্যর্থ হয়েছে। তাই tests pass করেছে—এমন দাবি করা হচ্ছে না।
+
+Windows PowerShell-এ ZIP extract করে Login folder-এর ভিতরে চালাও:
+    go test ./...
+    go run .
+
+যদি `go test ./...`-এ error আসে, পুরো output পাঠাবে।

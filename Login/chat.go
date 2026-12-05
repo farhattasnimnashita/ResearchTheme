@@ -479,7 +479,7 @@ func (a *App) chatMessageAction(w http.ResponseWriter, r *http.Request) {
 			fail(w, 403, "Only the message author or the assigned supervisor can delete this message.")
 			return
 		}
-		result, deleteErr := a.db.Exec("UPDATE chat_messages SET message='This message was deleted.',deleted_at=? WHERE id=? AND sender_id=? AND deleted_at IS NULL", time.Now().Unix(), id, u.ID)
+		result, deleteErr := a.db.Exec("UPDATE chat_messages SET message='This message was deleted.',deleted_at=? WHERE id=? AND deleted_at IS NULL", time.Now().Unix(), id)
 		if deleteErr != nil {
 			fail(w, 500, "Could not delete message.")
 			return

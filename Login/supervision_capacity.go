@@ -164,7 +164,9 @@ func (a *App) studentPlacement(w http.ResponseWriter, r *http.Request) {
         p.id,
         p.title,
         CASE
+            WHEN p.status = 'approved' THEN 'approved'
             WHEN p.supervision_status = 'accepted' THEN 'approved'
+            WHEN p.supervision_status = 'pending' AND p.status IN ('changes_requested','rejected') THEN p.status
             WHEN p.supervision_status = 'pending' THEN 'submitted'
             WHEN p.supervision_status = 'declined' THEN 'rejected'
             ELSE p.status

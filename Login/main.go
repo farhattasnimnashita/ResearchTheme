@@ -268,6 +268,10 @@ CREATE TABLE IF NOT EXISTS literature_papers (
 		db.Close()
 		return nil, e
 	}
+	if e = migrateResearchTools(&Database{DB: db}); e != nil {
+		db.Close()
+		return nil, e
+	}
 	return db, nil
 }
 func token() (string, error) {
@@ -360,6 +364,9 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("GET /api/student-placement", a.studentPlacement)
 
 	m.HandleFunc("GET /api/research/search", a.researchSearch)
+	m.HandleFunc("GET /api/research-tools/citation-sources", a.researchToolCitationSources)
+	m.HandleFunc("GET /api/research-tools/export", a.exportResearchProject)
+	m.HandleFunc("/api/research-tools/{feature}", a.researchToolRecords)
 	m.HandleFunc("GET /api/research/saved-papers", a.savedResearchPapers)
 	m.HandleFunc("POST /api/research/saved-papers", a.savedResearchPapers)
 	m.HandleFunc("PUT /api/research/saved-papers/{id}", a.savedResearchPapers)
@@ -426,7 +433,7 @@ func (a *App) routes() http.Handler {
 	)
 	assets, _ := fs.Sub(frontend, "web/assets")
 	m.Handle("GET /assets/", http.StripPrefix("/assets/", http.FileServer(http.FS(assets))))
-	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+	pageHandler := func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
 		if p != "/" && p != "/login/student" && p != "/login/teacher" && p != "/signup" && p != "/verify" && p != "/dashboard/student" && p != "/dashboard/teacher" && p != "/workspace/student" && p != "/research" && p != "/communication" && p != "/forgot-password" && p != "/reset-password" {
 			http.NotFound(w, r)
@@ -474,7 +481,20 @@ func (a *App) routes() http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(b)
-	})
+	}
+
+	m.HandleFunc("GET /{$}", pageHandler)
+	m.HandleFunc("GET /login/student", pageHandler)
+	m.HandleFunc("GET /login/teacher", pageHandler)
+	m.HandleFunc("GET /signup", pageHandler)
+	m.HandleFunc("GET /verify", pageHandler)
+	m.HandleFunc("GET /dashboard/student", pageHandler)
+	m.HandleFunc("GET /dashboard/teacher", pageHandler)
+	m.HandleFunc("GET /workspace/student", pageHandler)
+	m.HandleFunc("GET /research", pageHandler)
+	m.HandleFunc("GET /communication", pageHandler)
+	m.HandleFunc("GET /forgot-password", pageHandler)
+	m.HandleFunc("GET /reset-password", pageHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
