@@ -252,3 +252,88 @@ func TestResearchQuestionAndTaskDependenciesRejectCycles(t *testing.T) {
 		t.Fatal("expected a circular task dependency to be rejected")
 	}
 }
+
+func TestAuthorshipAgreementIsOwnedBySignedInContributor(t *testing.T) {
+	a, links := setup(t)
+	register(t, a, "author-one@example.com", "student")
+	verifyUser(t, a, links, "author-one@example.com")
+	one := loginUser(t, a, "author-one@example.com", "student")
+	projectID := makeProject(t, a, one)
+	register(t, a, "author-two@example.com", "student")
+	verifyUser(t, a, links, "author-two@example.com")
+	two := loginUser(t, a, "author-two@example.com", "student")
+	twoID := researchToolTestUserID(t, a, "author-two@example.com")
+	if _, err := a.db.Exec("INSERT INTO team_members(project_id,user_id) VALUES(?,?)", projectID, twoID); err != nil {
+		t.Fatal(err)
+	}
+	payload := map[string]any{"project_id": projectID, "fields": map[string]string{"proposed_order": "1", "contribution_roles": "Conceptualization and writing", "agreement_status": "Proposed"}}
+	created := call(t, a, "POST", "/api/research-tools/authorship-agreement", payload, one)
+	expect(t, created, 201)
+	var saved map[string]any
+	if err := json.Unmarshal(created.Body.Bytes(), &saved); err != nil {
+		t.Fatal(err)
+	}
+	id := int64(saved["id"].(float64))
+	// Other team members can read the record but cannot edit or delete it.
+	listed := call(t, a, "GET", "/api/research-tools/authorship-agreement?project_id="+itoa(projectID), nil, two)
+	expect(t, listed, 200)
+	var rows []researchToolRecord
+	if err := json.Unmarshal(listed.Body.Bytes(), &rows); err != nil || len(rows) != 1 || rows[0].CanEdit {
+		t.Fatalf("other member should see but not edit the record: %s (%v)", listed.Body.String(), err)
+	}
+	update := map[string]any{"id": id, "project_id": projectID, "fields": map[string]string{"proposed_order": "2", "contribution_roles": "Changed by another member", "agreement_status": "Proposed"}}
+	expect(t, call(t, a, "PUT", "/api/research-tools/authorship-agreement", update, two), 403)
+	expect(t, call(t, a, "DELETE", "/api/research-tools/authorship-agreement?id="+itoa(id), nil, two), 403)
+}
+
+func TestResearchBudgetRequiresSupervisorAcceptance(t *testing.T) {
+	a, links := setup(t)
+	register(t, a, "budget-student@example.com", "student")
+	verifyUser(t, a, links, "budget-student@example.com")
+	student := loginUser(t, a, "budget-student@example.com", "student")
+	projectID := makeProject(t, a, student)
+	register(t, a, "budget-teacher@example.com", "teacher")
+	verifyUser(t, a, links, "budget-teacher@example.com")
+	teacher := loginUser(t, a, "budget-teacher@example.com", "teacher")
+	teacherID := researchToolTestUserID(t, a, "budget-teacher@example.com")
+	if _, err := a.db.Exec("UPDATE projects SET teacher_id=? WHERE id=?", teacherID, projectID); err != nil {
+		t.Fatal(err)
+	}
+	payload := map[string]any{"project_id": projectID, "fields": map[string]string{"title": "GPU rental", "category": "Software / cloud", "quantity": "1", "estimated_cost": "5000", "currency": "BDT"}}
+	created := call(t, a, "POST", "/api/research-tools/research-budget", payload, student)
+	expect(t, created, 201)
+	var saved map[string]any
+	if err := json.Unmarshal(created.Body.Bytes(), &saved); err != nil {
+		t.Fatal(err)
+	}
+	id := int64(saved["id"].(float64))
+	listed := call(t, a, "GET", "/api/research-tools/research-budget?project_id="+itoa(projectID), nil, student)
+	expect(t, listed, 200)
+	var rows []researchToolRecord
+	if err := json.Unmarshal(listed.Body.Bytes(), &rows); err != nil || len(rows) != 1 || rows[0].Fields["approval_status"] != "Pending" {
+		t.Fatalf("new budget request should be pending: %s (%v)", listed.Body.String(), err)
+	}
+	accept := map[string]any{"id": id, "project_id": projectID, "fields": map[string]string{"title": "GPU rental", "category": "Software / cloud", "quantity": "1", "estimated_cost": "5000", "currency": "BDT", "approval_status": "Approved"}}
+	expect(t, call(t, a, "PUT", "/api/research-tools/research-budget", accept, teacher), 200)
+	listed = call(t, a, "GET", "/api/research-tools/research-budget?project_id="+itoa(projectID), nil, student)
+	expect(t, listed, 200)
+	if err := json.Unmarshal(listed.Body.Bytes(), &rows); err != nil || rows[0].Fields["approval_status"] != "Approved" {
+		t.Fatalf("accepted request should be marked approved: %s (%v)", listed.Body.String(), err)
+	}
+}
+
+func TestExperimentAccuracyIsSavedForTrendGraph(t *testing.T) {
+	a, links := setup(t)
+	register(t, a, "accuracy-student@example.com", "student")
+	verifyUser(t, a, links, "accuracy-student@example.com")
+	student := loginUser(t, a, "accuracy-student@example.com", "student")
+	projectID := makeProject(t, a, student)
+	payload := map[string]any{"project_id": projectID, "experiment_name": "CNN baseline", "run_date": "2026-12-05", "protocol": "Train/test split", "environment": "Python 3", "result_summary": "Validation performance recorded", "accuracy": 94.5}
+	expect(t, call(t, a, "POST", "/api/experiment-reproducibility", payload, student), 201)
+	listed := call(t, a, "GET", "/api/experiment-reproducibility", nil, student)
+	expect(t, listed, 200)
+	var records []experimentRecord
+	if err := json.Unmarshal(listed.Body.Bytes(), &records); err != nil || len(records) != 1 || records[0].Accuracy != 94.5 {
+		t.Fatalf("accuracy was not saved for the trend graph: %s (%v)", listed.Body.String(), err)
+	}
+}

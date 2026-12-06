@@ -10,22 +10,23 @@ import (
 )
 
 type experimentRecord struct {
-	ID             int64  `json:"id"`
-	ProjectID      int64  `json:"project_id"`
-	ProjectTitle   string `json:"project_title"`
-	ExperimentName string `json:"experiment_name"`
-	Hypothesis     string `json:"hypothesis"`
-	RunDate        string `json:"run_date"`
-	Protocol       string `json:"protocol"`
-	DatasetVersion string `json:"dataset_version"`
-	CodeLink       string `json:"code_link"`
-	Environment    string `json:"environment"`
-	Parameters     string `json:"parameters"`
-	RandomSeed     string `json:"random_seed"`
-	ResultSummary  string `json:"result_summary"`
-	ArtifactLink   string `json:"artifact_link"`
-	Notes          string `json:"notes"`
-	CreatedAt      int64  `json:"created_at"`
+	ID             int64   `json:"id"`
+	ProjectID      int64   `json:"project_id"`
+	ProjectTitle   string  `json:"project_title"`
+	ExperimentName string  `json:"experiment_name"`
+	Hypothesis     string  `json:"hypothesis"`
+	RunDate        string  `json:"run_date"`
+	Protocol       string  `json:"protocol"`
+	DatasetVersion string  `json:"dataset_version"`
+	CodeLink       string  `json:"code_link"`
+	Environment    string  `json:"environment"`
+	Parameters     string  `json:"parameters"`
+	RandomSeed     string  `json:"random_seed"`
+	Accuracy       float64 `json:"accuracy"`
+	ResultSummary  string  `json:"result_summary"`
+	ArtifactLink   string  `json:"artifact_link"`
+	Notes          string  `json:"notes"`
+	CreatedAt      int64   `json:"created_at"`
 }
 
 type feedbackRecord struct {
@@ -67,6 +68,7 @@ func migrateResearchTracking(db *Database) error {
 			environment TEXT NOT NULL,
 			parameters TEXT NOT NULL DEFAULT '',
 			random_seed TEXT NOT NULL DEFAULT '',
+			accuracy REAL NOT NULL DEFAULT -1,
 			result_summary TEXT NOT NULL,
 			artifact_link TEXT NOT NULL DEFAULT '',
 			notes TEXT NOT NULL DEFAULT '',
@@ -100,6 +102,10 @@ func migrateResearchTracking(db *Database) error {
 		if _, err := db.Exec(query); err != nil {
 			return err
 		}
+	}
+	// Upgrade databases created before accuracy tracking was introduced.
+	if _, err := db.Exec(`ALTER TABLE experiment_reproducibility_records ADD COLUMN accuracy REAL NOT NULL DEFAULT -1`); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") && !strings.Contains(strings.ToLower(err.Error()), "already exists") {
+		return err
 	}
 	return nil
 }
@@ -199,7 +205,7 @@ func (a *App) listResearchTracking(w http.ResponseWriter, u User, kind string) {
 		rows, err := a.db.Query(`
 			SELECT x.id, x.project_id, p.title, x.experiment_name,
 				x.hypothesis, x.run_date, x.protocol, x.dataset_version,
-				x.code_link, x.environment, x.parameters, x.random_seed,
+				x.code_link, x.environment, x.parameters, x.random_seed, x.accuracy,
 				x.result_summary, x.artifact_link, x.notes, x.created_at
 			FROM experiment_reproducibility_records x
 			JOIN projects p ON p.id = x.project_id
@@ -219,7 +225,7 @@ func (a *App) listResearchTracking(w http.ResponseWriter, u User, kind string) {
 				&item.ID, &item.ProjectID, &item.ProjectTitle,
 				&item.ExperimentName, &item.Hypothesis, &item.RunDate,
 				&item.Protocol, &item.DatasetVersion, &item.CodeLink,
-				&item.Environment, &item.Parameters, &item.RandomSeed,
+				&item.Environment, &item.Parameters, &item.RandomSeed, &item.Accuracy,
 				&item.ResultSummary, &item.ArtifactLink, &item.Notes,
 				&item.CreatedAt,
 			); err != nil {
@@ -295,6 +301,7 @@ func (a *App) saveExperimentRecord(w http.ResponseWriter, r *http.Request, u Use
 
 	if in.ExperimentName == "" || in.Protocol == "" ||
 		in.Environment == "" || in.ResultSummary == "" ||
+		in.Accuracy < 0 || in.Accuracy > 100 ||
 		!validTrackingDate(in.RunDate, true) ||
 		!validTrackingURL(in.CodeLink) ||
 		!validTrackingURL(in.ArtifactLink) {
@@ -328,12 +335,12 @@ func (a *App) saveExperimentRecord(w http.ResponseWriter, r *http.Request, u Use
 			UPDATE experiment_reproducibility_records
 			SET experiment_name=?, hypothesis=?, run_date=?, protocol=?,
 				dataset_version=?, code_link=?, environment=?, parameters=?,
-				random_seed=?, result_summary=?, artifact_link=?, notes=?,
+				random_seed=?, accuracy=?, result_summary=?, artifact_link=?, notes=?,
 				updated_at=?
 			WHERE id=? AND project_id=?
 		`, in.ExperimentName, in.Hypothesis, in.RunDate, in.Protocol,
 			in.DatasetVersion, in.CodeLink, in.Environment, in.Parameters,
-			in.RandomSeed, in.ResultSummary, in.ArtifactLink, in.Notes,
+			in.RandomSeed, in.Accuracy, in.ResultSummary, in.ArtifactLink, in.Notes,
 			now, in.ID, in.ProjectID)
 		if err != nil {
 			fail(w, 500, "Could not update experiment.")
@@ -351,12 +358,12 @@ func (a *App) saveExperimentRecord(w http.ResponseWriter, r *http.Request, u Use
 		INSERT INTO experiment_reproducibility_records (
 			project_id, created_by, experiment_name, hypothesis,
 			run_date, protocol, dataset_version, code_link, environment,
-			parameters, random_seed, result_summary, artifact_link,
+			parameters, random_seed, accuracy, result_summary, artifact_link,
 			notes, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, in.ProjectID, u.ID, in.ExperimentName, in.Hypothesis,
 		in.RunDate, in.Protocol, in.DatasetVersion, in.CodeLink,
-		in.Environment, in.Parameters, in.RandomSeed, in.ResultSummary,
+		in.Environment, in.Parameters, in.RandomSeed, in.Accuracy, in.ResultSummary,
 		in.ArtifactLink, in.Notes, now, now)
 	if err != nil {
 		fail(w, 500, "Could not save experiment.")

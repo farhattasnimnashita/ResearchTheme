@@ -251,6 +251,10 @@ CREATE TABLE IF NOT EXISTS literature_papers (
 		db.Close()
 		return nil, e
 	}
+	if e = (&App{db: &Database{DB: db}}).collapseDuplicateSupervisionNotifications(); e != nil {
+		db.Close()
+		return nil, e
+	}
 
 	if e = migrateProfileExtras(&Database{DB: db}); e != nil {
 		db.Close()
@@ -269,6 +273,10 @@ CREATE TABLE IF NOT EXISTS literature_papers (
 		return nil, e
 	}
 	if e = migrateResearchTools(&Database{DB: db}); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = migrateSupervisorToolReviews(&Database{DB: db}); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -311,6 +319,7 @@ func email(s string) (string, bool) {
 func role(s string) bool { return s == "student" || s == "teacher" }
 func (a *App) routes() http.Handler {
 	m := http.NewServeMux()
+	m.HandleFunc("POST /api/ai/assistant", a.aiAssistant)
 	m.HandleFunc("GET /api/chat/channels", a.chatChannels)
 	m.HandleFunc("GET /api/chat/channels/{id}/messages", a.chatMessages)
 	m.HandleFunc("POST /api/chat/channels/{id}/messages", a.chatMessages)
@@ -367,6 +376,8 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("GET /api/research-tools/citation-sources", a.researchToolCitationSources)
 	m.HandleFunc("GET /api/research-tools/export", a.exportResearchProject)
 	m.HandleFunc("/api/research-tools/{feature}", a.researchToolRecords)
+	m.HandleFunc("/api/supervisor/tool-reviews", a.supervisorToolReviews)
+	m.HandleFunc("GET /api/supervisor/tool-review-queue", a.supervisorToolReviewQueue)
 	m.HandleFunc("GET /api/research/saved-papers", a.savedResearchPapers)
 	m.HandleFunc("POST /api/research/saved-papers", a.savedResearchPapers)
 	m.HandleFunc("PUT /api/research/saved-papers/{id}", a.savedResearchPapers)

@@ -21,6 +21,8 @@ type researchToolDefinition struct {
 
 type researchToolRecord struct {
 	ID        int64             `json:"id"`
+	CanEdit   bool              `json:"can_edit"`
+	CanReview bool              `json:"can_review"`
 	ProjectID int64             `json:"project_id"`
 	Feature   string            `json:"feature"`
 	Title     string            `json:"title"`
@@ -59,7 +61,7 @@ var researchToolDefinitions = map[string]researchToolDefinition{
 		required: []string{"title", "question_type", "question", "method", "status"},
 	},
 	"dataset-registry": {
-		allowed:  toolFields("title", "description", "source_url", "creator_owner", "version", "format_size", "license", "consent_basis", "sensitivity", "access_group", "retention_date", "quality_notes"),
+		allowed:  toolFields("title", "description", "source_url", "creator_owner", "version", "format_size", "license", "consent_basis", "sensitivity", "access_group", "retention_date", "quality_notes", "approval_status"),
 		required: []string{"title", "description", "source_url", "sensitivity"},
 	},
 	"task-dependencies": {
@@ -76,7 +78,7 @@ var researchToolDefinitions = map[string]researchToolDefinition{
 	},
 	"research-budget": {
 		allowed:  toolFields("title", "category", "description", "quantity", "estimated_cost", "actual_cost", "currency", "funding_source", "requested_by", "approval_status", "expense_date", "receipt_link", "notes"),
-		required: []string{"title", "category", "quantity", "estimated_cost", "currency", "approval_status"},
+		required: []string{"title", "category", "quantity", "estimated_cost", "currency"},
 	},
 	"project-export": {
 		allowed:  toolFields("title", "export_format", "include_proposal", "include_literature", "include_code", "include_dataset_metadata", "include_experiments", "include_decisions", "recipient", "handover_date", "handover_status", "rights_notes", "notes"),
@@ -193,7 +195,7 @@ func (a *App) researchToolRecords(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusForbidden, "Choose a project you can access.")
 			return
 		}
-		a.listResearchToolRecords(w, pid, feature)
+		a.listResearchToolRecords(w, pid, feature, u)
 	case http.MethodPost, http.MethodPut:
 		a.saveResearchToolRecord(w, r, u, feature)
 	case http.MethodDelete:
@@ -204,7 +206,7 @@ func (a *App) researchToolRecords(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a *App) listResearchToolRecords(w http.ResponseWriter, projectID int64, feature string) {
+func (a *App) listResearchToolRecords(w http.ResponseWriter, projectID int64, feature string, u User) {
 	rows, err := a.db.Query(`
 		SELECT id, project_id, feature_key, title, fields_json, created_by, created_at, updated_at
 		FROM research_tool_records
@@ -225,9 +227,23 @@ func (a *App) listResearchToolRecords(w http.ResponseWriter, projectID int64, fe
 			return
 		}
 		item.Fields = map[string]string{}
+		item.CanReview = u.Role == "teacher"
 		if json.Unmarshal([]byte(raw), &item.Fields) != nil {
 			fail(w, 500, "A saved research record is invalid.")
 			return
+		}
+		item.CanEdit = item.CreatedBy == u.ID
+		if u.Role == "teacher" {
+			var assigned int
+			item.CanReview = a.db.QueryRow("SELECT COUNT(*) FROM projects WHERE id=? AND teacher_id=?", projectID, u.ID).Scan(&assigned) == nil && assigned == 1
+		} else {
+			item.CanReview = false
+		}
+		if (feature == "research-budget" || feature == "dataset-registry") && item.Fields["approval_status"] == "Approved" {
+			item.CanEdit = false
+		}
+		if feature == "research-budget" && item.Fields["approval_status"] == "Rejected" {
+			item.CanEdit = false
 		}
 		out = append(out, item)
 	}
@@ -266,6 +282,30 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 			return
 		}
 		in.Fields[key] = value
+	}
+	if feature == "authorship-agreement" {
+		if u.Role != "student" {
+			fail(w, 403, "Only a student team member can submit their own contribution.")
+			return
+		}
+		in.Fields["member_id"] = strconv.FormatInt(u.ID, 10)
+	}
+	if feature == "dataset-registry" {
+		if u.Role != "student" {
+			fail(w, 403, "Only student team members can register datasets for supervisor approval.")
+			return
+		}
+		// Approval is server-controlled; students cannot self-approve a dataset.
+		in.Fields["approval_status"] = "Pending"
+	}
+	if feature == "research-budget" {
+		if u.Role == "student" {
+			in.Fields["approval_status"] = "Pending"
+			in.Fields["requested_by"] = u.Name
+		} else if in.ID == 0 {
+			fail(w, 403, "Only a student team member can submit a budget request.")
+			return
+		}
 	}
 	definition := researchToolDefinitions[feature]
 	for _, key := range definition.required {
@@ -332,6 +372,34 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 		}
 	}
 
+	if feature == "research-budget" {
+		if u.Role == "teacher" && in.ID > 0 {
+			var supervisorCount int
+			if err := a.db.QueryRow("SELECT COUNT(*) FROM projects WHERE id=? AND teacher_id=?", in.ProjectID, u.ID).Scan(&supervisorCount); err != nil || supervisorCount != 1 {
+				fail(w, 403, "Only the assigned supervisor can review this budget request.")
+				return
+			}
+			var creator int64
+			var existingRaw string
+			if err := a.db.QueryRow("SELECT created_by, fields_json FROM research_tool_records WHERE id=? AND project_id=? AND feature_key='research-budget'", in.ID, in.ProjectID).Scan(&creator, &existingRaw); err != nil {
+				fail(w, 404, "Budget request not found.")
+				return
+			}
+			var existingFields map[string]string
+			if json.Unmarshal([]byte(existingRaw), &existingFields) != nil || existingFields["approval_status"] != "Pending" {
+				fail(w, 409, "This budget request has already been reviewed.")
+				return
+			}
+			if in.Fields["approval_status"] != "Approved" && in.Fields["approval_status"] != "Rejected" {
+				fail(w, 400, "Choose accept or reject for this budget request.")
+				return
+			}
+			if creator == u.ID {
+				fail(w, 403, "A supervisor cannot review their own budget request.")
+				return
+			}
+		}
+	}
 	if feature == "citation-manager" || feature == "authorship-agreement" {
 		field := "paper_id"
 		value := in.Fields["paper_id"]
@@ -374,11 +442,57 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 	}
 	now := time.Now().Unix()
 	if in.ID > 0 {
-		var currentProject int64
+		var currentProject, creator int64
 		var currentFeature string
-		if err := a.db.QueryRow("SELECT project_id, feature_key FROM research_tool_records WHERE id=?", in.ID).Scan(&currentProject, &currentFeature); err != nil || currentProject != in.ProjectID || currentFeature != feature {
+		if err := a.db.QueryRow("SELECT project_id, feature_key, created_by FROM research_tool_records WHERE id=?", in.ID).Scan(&currentProject, &currentFeature, &creator); err != nil || currentProject != in.ProjectID || currentFeature != feature {
 			fail(w, 404, "Research record not found in this project.")
 			return
+		}
+		budgetReview := feature == "research-budget" && u.Role == "teacher" && (in.Fields["approval_status"] == "Approved" || in.Fields["approval_status"] == "Rejected")
+		datasetReview := feature == "dataset-registry" && u.Role == "teacher" && (in.Fields["approval_status"] == "Approved" || in.Fields["approval_status"] == "Rejected" || in.Fields["approval_status"] == "Changes Requested")
+		if feature == "authorship-agreement" && creator != u.ID {
+			fail(w, 403, "You can edit only your own contribution record.")
+			return
+		}
+		if feature == "dataset-registry" && !datasetReview {
+			if u.Role != "student" || creator != u.ID {
+				fail(w, 403, "Only the student who registered this dataset can edit it.")
+				return
+			}
+			var raw string
+			existing := map[string]string{}
+			if err := a.db.QueryRow("SELECT fields_json FROM research_tool_records WHERE id=?", in.ID).Scan(&raw); err != nil || json.Unmarshal([]byte(raw), &existing) != nil || existing["approval_status"] == "Approved" {
+				fail(w, 403, "Approved datasets cannot be edited. Ask your supervisor to review a new version.")
+				return
+			}
+			in.Fields["approval_status"] = "Pending"
+		}
+		if feature == "research-budget" && !budgetReview {
+			if creator != u.ID {
+				fail(w, 403, "You can edit only your own budget request.")
+				return
+			}
+			var raw string
+			existing := map[string]string{}
+			if err := a.db.QueryRow("SELECT fields_json FROM research_tool_records WHERE id=?", in.ID).Scan(&raw); err != nil || json.Unmarshal([]byte(raw), &existing) != nil || existing["approval_status"] != "Pending" {
+				fail(w, 403, "Only pending budget requests can be edited.")
+				return
+			}
+		}
+		if budgetReview || datasetReview {
+			status := strings.TrimSpace(in.Fields["approval_status"])
+			var originalRaw string
+			if err := a.db.QueryRow("SELECT fields_json FROM research_tool_records WHERE id=?", in.ID).Scan(&originalRaw); err != nil || json.Unmarshal([]byte(originalRaw), &in.Fields) != nil {
+				fail(w, 500, "Could not load the original budget request.")
+				return
+			}
+			in.Fields["approval_status"] = status
+			title = strings.TrimSpace(in.Fields["title"])
+			encoded, err = json.Marshal(in.Fields)
+			if err != nil {
+				fail(w, 500, "Could not save the review decision.")
+				return
+			}
 		}
 		_, err = a.db.Exec(`UPDATE research_tool_records SET title=?, fields_json=?, updated_at=? WHERE id=? AND project_id=? AND feature_key=?`, title, string(encoded), now, in.ID, in.ProjectID, feature)
 		if err != nil {
@@ -393,7 +507,17 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 		fail(w, 500, "Could not save the research record.")
 		return
 	}
-	reply(w, 201, map[string]any{"id": id, "message": "Research record saved."})
+	if feature == "dataset-registry" || feature == "research-budget" {
+		var teacherID int64
+		if a.db.QueryRow("SELECT COALESCE(teacher_id,0) FROM projects WHERE id=?", in.ProjectID).Scan(&teacherID) == nil && teacherID > 0 {
+			label := "Dataset approval"
+			if feature == "research-budget" {
+				label = "Research budget approval"
+			}
+			notifyEthicsUser(a.db, teacherID, in.ProjectID, "supervisor_tool_review", label+" requested: "+title)
+		}
+	}
+	reply(w, 201, map[string]any{"id": id, "message": "Research record saved and sent for supervisor approval."})
 }
 
 func validateResearchToolFields(feature string, fields map[string]string) error {
@@ -402,10 +526,10 @@ func validateResearchToolFields(feature string, fields map[string]string) error 
 		"risk-decision-log":     {"entry_type": {"Risk", "Decision"}, "likelihood": {"Low", "Medium", "High", "Not applicable"}, "impact": {"Low", "Medium", "High", "Critical", "Not applicable"}, "status": {"Open", "Monitoring", "Mitigated", "Decided", "Closed"}},
 		"research-gap-tracker":  {"importance": {"Low", "Medium", "High"}, "feasibility": {"Low", "Medium", "High", "Needs assessment"}, "status": {"New", "Under discussion", "Selected", "In progress", "Addressed", "Not proceeding"}},
 		"research-question-map": {"question_type": {"Main question", "Sub-question", "Exploratory question"}, "status": {"Draft", "Discussing", "Approved by team", "In progress", "Answered", "Revised"}},
-		"dataset-registry":      {"sensitivity": {"Public", "Internal", "Confidential", "Sensitive"}},
+		"dataset-registry":      {"sensitivity": {"Public", "Internal", "Confidential", "Sensitive"}, "approval_status": {"Pending", "Approved", "Rejected", "Changes Requested"}},
 		"task-dependencies":     {"dependency_type": {"Finish-to-start", "Start-to-start", "Finish-to-finish", "Informational only"}},
 		"authorship-agreement":  {"agreement_status": {"Not discussed", "Proposed", "Agreed", "Needs discussion", "Disputed"}},
-		"research-budget":       {"category": {"Equipment", "Software / cloud", "Travel", "Printing / publication", "Data collection", "Other"}, "currency": {"BDT", "USD", "EUR", "GBP", "Other"}, "approval_status": {"Not requested", "Pending", "Approved", "Rejected", "Paid / purchased"}},
+		"research-budget":       {"category": {"Equipment", "Software / cloud", "Travel", "Printing / publication", "Data collection", "Other"}, "currency": {"BDT", "USD", "EUR", "GBP", "Other"}, "approval_status": {"Pending", "Approved", "Rejected"}},
 		"project-export":        {"export_format": {"ZIP metadata bundle"}, "handover_status": {"Planned", "Preparing", "Ready for review", "Transferred", "Archived"}},
 		"data-access-settings":  {"classification": {"Public", "Team only", "Restricted", "Confidential"}, "policy_status": {"Draft", "Pending approval", "Active", "Expired", "Revoked"}},
 		"research-impact":       {"output_type": {"Journal paper", "Conference paper", "Dataset", "Software", "Thesis", "Poster", "Other"}},
@@ -690,11 +814,23 @@ func (a *App) deleteResearchToolRecord(w http.ResponseWriter, r *http.Request, u
 		fail(w, 400, "A valid record ID is required.")
 		return
 	}
-	var projectID int64
+	var projectID, creator int64
 	var foundFeature string
-	if err := a.db.QueryRow("SELECT project_id, feature_key FROM research_tool_records WHERE id=?", id).Scan(&projectID, &foundFeature); err != nil || foundFeature != feature || !a.projectAccess(u, projectID) {
+	if err := a.db.QueryRow("SELECT project_id, feature_key, created_by FROM research_tool_records WHERE id=?", id).Scan(&projectID, &foundFeature, &creator); err != nil || foundFeature != feature || !a.projectAccess(u, projectID) {
 		fail(w, 404, "Research record not found.")
 		return
+	}
+	if (feature == "authorship-agreement" || feature == "research-budget") && creator != u.ID {
+		fail(w, 403, "You can delete only your own record.")
+		return
+	}
+	if feature == "research-budget" {
+		var raw string
+		fields := map[string]string{}
+		if err := a.db.QueryRow("SELECT fields_json FROM research_tool_records WHERE id=?", id).Scan(&raw); err != nil || json.Unmarshal([]byte(raw), &fields) != nil || fields["approval_status"] != "Pending" {
+			fail(w, 403, "Only pending budget requests can be deleted.")
+			return
+		}
 	}
 	if _, err := a.db.Exec("DELETE FROM research_tool_records WHERE id=? AND project_id=? AND feature_key=?", id, projectID, feature); err != nil {
 		fail(w, 500, "Could not delete the research record.")
@@ -841,7 +977,7 @@ func (a *App) exportResearchProject(w http.ResponseWriter, r *http.Request) {
 		files["dataset-metadata.json"] = a.exportToolRows(projectID, "dataset-registry")
 	}
 	if fields["include_experiments"] == "true" {
-		files["experiments.json"] = a.exportRows(`SELECT id,experiment_name,hypothesis,run_date,protocol,dataset_version,code_link,environment,parameters,random_seed,result_summary,artifact_link,notes FROM experiment_reproducibility_records WHERE project_id=? ORDER BY id`, projectID)
+		files["experiments.json"] = a.exportRows(`SELECT id,experiment_name,hypothesis,run_date,protocol,dataset_version,code_link,environment,parameters,random_seed,accuracy,result_summary,artifact_link,notes FROM experiment_reproducibility_records WHERE project_id=? ORDER BY id`, projectID)
 	}
 	if fields["include_decisions"] == "true" {
 		files["risk-and-decisions.json"] = a.exportToolRows(projectID, "risk-decision-log")

@@ -19,7 +19,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     const recordsEmpty = document.getElementById("ethics-records-empty");
 
     if (!form || !projectSelect || !requiredSelect || !reviewStatus || !statusMessage || !saveButton || !requestButton || !recordsContainer) {
-        console.error("Research Ethics page elements are missing.");
+        console.error("Research Ethics & Approval page elements are missing.");
         return;
     }
 

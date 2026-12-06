@@ -1084,7 +1084,7 @@
             <p>Track ethics requirements, committee decisions, consent planning and official approval documents.</p>
             <div class="ethics-important">
                 <span aria-hidden="true">!</span>
-                <p>Teacher review and official ethics approval are different. Set Approved only after the official committee decision.</p>
+                <p>Supervisor approval is separate from official ethics committee approval. Only record official committee approval after the committee issues its decision.</p>
             </div>
         </header>
 
@@ -1096,7 +1096,7 @@
 
         <section class="ethics-panel">
             <div class="ethics-panel-heading">
-                <div><p class="ethics-eyebrow">REVIEW WORKFLOW</p><h3>Ethics review record</h3><p>Select your existing research project; its name is not entered again.</p></div>
+                <div><p class="ethics-eyebrow">REVIEW WORKFLOW</p><h3>Research Ethics & Approval</h3><p>Select your existing research project; its name is not entered again.</p></div>
                 <span class="ethics-heading-icon" aria-hidden="true">✓</span>
             </div>
 
@@ -1141,7 +1141,7 @@
         </section>
 
         <section class="ethics-panel">
-            <div class="ethics-panel-heading"><div><p class="ethics-eyebrow">SAVED RECORDS</p><h3>Ethics records</h3><p>Check the committee status and the separate supervisor review status.</p></div></div>
+            <div class="ethics-panel-heading"><div><p class="ethics-eyebrow">SAVED RECORDS</p><h3>Research Ethics & Approval records</h3><p>Check the committee status and the separate supervisor review status.</p></div></div>
             <p id="ethics-records-empty" class="ethics-empty" hidden>No ethics records have been saved yet.</p>
             <div id="ethics-records" class="ethics-record-grid"></div>
         </section>
@@ -1181,6 +1181,7 @@
                     <div class="research-field"><label for="experiment-run-date">Run Date *</label><input id="experiment-run-date" name="run_date" type="date" required></div>
                     <div class="research-field"><label for="experiment-dataset">Dataset Version</label><input id="experiment-dataset" name="dataset_version" placeholder="e.g. dataset-v1.2"></div>
                     <div class="research-field"><label for="experiment-seed">Random Seed</label><input id="experiment-seed" name="random_seed" placeholder="e.g. 42"></div>
+                    <div class="research-field"><label for="experiment-accuracy">Accuracy (%) *</label><input id="experiment-accuracy" name="accuracy" type="number" min="0" max="100" step="0.01" required placeholder="e.g. 94.50"><small>Enter the measured accuracy from 0–100 for the trend graph.</small></div>
                     <div class="research-field"><label for="experiment-code">Code Link</label><input id="experiment-code" name="code_link" type="url" placeholder="https://github.com/..."></div>
                     <div class="research-field"><label for="experiment-artifact">Artifact Link</label><input id="experiment-artifact" name="artifact_link" type="url" placeholder="Notebook, logs or output link"></div>
                     <div class="research-field research-field-wide"><label for="experiment-result">Result Summary *</label><textarea id="experiment-result" name="result_summary" rows="3" required placeholder="Key measured result, metric and baseline comparison"></textarea></div>
@@ -1320,12 +1321,16 @@
        <script src="/assets/proposal.js" defer></script>
        <script src="/assets/ethics.js" defer></script>
        <link rel="stylesheet" href="/assets/student-research-features.css">
-       <link rel="stylesheet" href="/assets/project-research-tools.css?v=20261205-visual-workspaces">
+       <link rel="stylesheet" href="/assets/project-research-tools.css?v=20261206-review-all">
+<link rel="stylesheet" href="/assets/research-tracking.css?v=20261206-supervisor-reviews">
 <link rel="stylesheet" href="/assets/team-profile-polish.css?v=20261117-burgundy-pink">
    <script src="/assets/student-research-features.js" defer></script>
-   <script src="/assets/project-research-tools.js?v=20261205-visual-workspaces" defer></script>
-   <script src="/assets/research-tracking.js?v=20261205-visual-workspaces" defer></script>
+   <script src="/assets/project-research-tools.js?v=20261206-review-all" defer></script>
+   <script src="/assets/research-tracking.js?v=20261205-accuracy-budget-permissions" defer></script>
 <script src="/assets/advanced-research.js?v=20261127-portal" defer></script>
 <script src="/assets/academic-profile.js?v=20261117-required" defer></script>
+
+<link rel="stylesheet" href="/assets/researchbridge-ai.css?v=20261206">
+<script src="/assets/researchbridge-ai.js?v=20261206" defer></script>
 </body>
 </html>

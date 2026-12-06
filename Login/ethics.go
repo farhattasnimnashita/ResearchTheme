@@ -283,8 +283,8 @@ func (a *App) researchEthics(w http.ResponseWriter, r *http.Request) {
 		}
 		in.SupervisorReviewStatus = strings.TrimSpace(in.SupervisorReviewStatus)
 		in.SupervisorComment = strings.TrimSpace(in.SupervisorComment)
-		if in.ProjectID <= 0 || !ethicsChoice(in.SupervisorReviewStatus, "Changes requested", "Reviewed") {
-			fail(w, 400, "Choose Changes requested or Reviewed.")
+		if in.ProjectID <= 0 || !ethicsChoice(in.SupervisorReviewStatus, "Changes requested", "Reviewed", "Approved") {
+			fail(w, 400, "Choose Approved, Changes requested or Reviewed.")
 			return
 		}
 		if len(in.SupervisorComment) > 5000 {

@@ -31,3 +31,155 @@
 .rubric-editor{margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}.rubric-editor h3{margin:0 0 5px;color:var(--deep)}.rubric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}.rubric-editor #rubric-total{font-weight:800;color:var(--deep);background:var(--surface)}@media(max-width:620px){.rubric-grid{grid-template-columns:1fr}}
 
 .rubric-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 18px;padding-left:20px;color:var(--muted);font-size:13px}.rubric-result strong{color:var(--deep)}@media(max-width:620px){.rubric-result{grid-template-columns:1fr}}
+
+
+/* Layout guard: keep every teacher research/review screen inside the viewport. */
+html, body.teacher-design {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+body.teacher-design .research-main {
+  width: calc(100% - 232px);
+  max-width: none;
+  min-width: 0;
+  margin-left: 232px;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+body.teacher-design #research-content,
+body.teacher-design #research-content > *,
+body.teacher-design #module-body,
+body.teacher-design #module-body > * {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+body.teacher-design #research-content .panel,
+body.teacher-design #research-content .record-card,
+body.teacher-design #research-content .project-card,
+body.teacher-design #module-body .panel,
+body.teacher-design #module-body .record-card,
+body.teacher-design #module-body .project-card {
+  min-width: 0;
+  max-width: 100%;
+}
+body.teacher-design #research-content .grid-two,
+body.teacher-design #research-content .stats,
+body.teacher-design #research-content .record-grid,
+body.teacher-design #module-body .grid-two,
+body.teacher-design #module-body .stats,
+body.teacher-design #module-body .record-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+}
+body.teacher-design #research-content input,
+body.teacher-design #research-content select,
+body.teacher-design #research-content textarea,
+body.teacher-design #module-body input,
+body.teacher-design #module-body select,
+body.teacher-design #module-body textarea {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+@media (max-width: 1150px) {
+  body.teacher-design .research-main {
+    width: calc(100% - 210px);
+    margin-left: 210px;
+  }
+}
+@media (max-width: 1024px) {
+  body.teacher-design .research-main {
+    width: 100%;
+    margin-left: 0;
+    max-width: 100%;
+  }
+}
+@media (max-width: 760px) {
+  body.teacher-design .research-main {
+    width: 100%;
+    margin: 0;
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  body.teacher-design #research-content .grid-two,
+  body.teacher-design #research-content .stats,
+  body.teacher-design #research-content .record-grid,
+  body.teacher-design #module-body .grid-two,
+  body.teacher-design #module-body .stats,
+  body.teacher-design #module-body .record-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* Shared content sizing fix: Team Workflow + Research & Reviews.
+   Prevent grid/flex children and long form controls from forcing the page wider
+   than the space remaining beside the fixed sidebar. */
+html, body {
+  width: 100%;
+  max-width: 100%;
+}
+.research-app .research-main {
+  box-sizing: border-box;
+  width: calc(100% - 270px);
+  min-width: 0;
+  max-width: none;
+  margin-left: 270px;
+  overflow-x: clip;
+}
+.research-app #research-content {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.research-app #research-content *,
+.research-app .research-main > * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.research-app #research-content :is(
+  .panel, .project-card, .record-card, .empty, .hero, .stats,
+  .grid-two, .workspace-toolbar, .module-tabs, .feature-heading,
+  .research-feature-card, .research-feature-header, form, fieldset,
+  table, pre, code, textarea, input, select
+) {
+  max-width: 100%;
+}
+.research-app #research-content :is(
+  .panel, .project-card, .record-card, .empty, .hero,
+  .grid-two, .stats, .workspace-toolbar, .module-tabs,
+  .feature-heading, .research-feature-card, form
+) {
+  min-width: 0;
+}
+.research-app #research-content :is(textarea, input, select) {
+  min-width: 0;
+}
+.research-app #research-content :is(table, pre) {
+  display: block;
+  overflow-x: auto;
+}
+body.sidebar-collapsed .research-main {
+  width: calc(100% - 76px);
+  margin-left: 76px;
+}
+@media (max-width: 1100px) and (min-width: 761px) {
+  .research-app .research-main {
+    width: calc(100% - 230px);
+    margin-left: 230px;
+  }
+}
+@media (max-width: 760px) {
+  .research-app .research-main,
+  body.sidebar-collapsed .research-main {
+    width: 100%;
+    max-width: 100%;
+    margin-left: 0;
+    overflow-x: clip;
+  }
+}

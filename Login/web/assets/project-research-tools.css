@@ -604,3 +604,18 @@
    dashboard's global header rule otherwise turns their description into a
    second flex column and can create horizontal overflow. */
 .tracking-workspace > .research-feature-header { display: block; }
+
+/* Accuracy trend chart and request-based budget tracker */
+.tracking-accuracy-panel > svg { display:block; width:100%; max-height:260px; overflow:visible; margin-top:12px; }
+.tracking-accuracy-gridline { stroke:rgba(104,21,43,.15); stroke-width:1; stroke-dasharray:4 5; }
+.tracking-accuracy-axis { fill:#79545b; font-size:11px; }
+.tracking-accuracy-line { fill:none; stroke:#68152B; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.tracking-accuracy-point { fill:#FFEAC9; stroke:#68152B; stroke-width:3; }
+.tracking-accuracy-labels { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+.tracking-accuracy-chip { display:inline-flex; align-items:center; width:max-content; padding:7px 12px; border-radius:999px; background:#fff0df; color:#68152B; font-weight:750; font-size:.88rem; }
+.rt-budget-summary { padding:16px 18px; margin:0 0 16px; border:1px solid rgba(104,21,43,.16); border-radius:16px; background:linear-gradient(135deg,#fff8ef,#fff); color:#430D18; font-weight:700; line-height:1.7; }
+.rt-record-badge { white-space:nowrap; }
+.rt-record-card .rt-actions { flex-wrap:wrap; }
+.rt-supervisor-feedback{margin-top:14px;padding:12px 14px;border-left:3px solid #73947c;background:rgba(115,148,124,.09);border-radius:8px}.rt-review-entry{padding:9px 0;border-top:1px solid #d6e1d8}.rt-review-entry p{margin:6px 0}.rt-muted{color:#65756a;font-size:.88rem}
+
+.rt-approval-guidance{margin:.75rem 0;padding:.8rem 1rem;border-left:4px solid #8a3f59;border-radius:8px;background:rgba(138,63,89,.08);font-size:.94rem;line-height:1.5}

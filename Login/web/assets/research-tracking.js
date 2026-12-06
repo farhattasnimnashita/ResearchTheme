@@ -22,7 +22,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const experimentFields = [
         "id", "project_id", "experiment_name", "hypothesis", "run_date",
         "protocol", "dataset_version", "code_link", "environment", "parameters",
-        "random_seed", "result_summary", "artifact_link", "notes"
+        "random_seed", "accuracy", "result_summary", "artifact_link", "notes"
     ];
     const feedbackFields = [
         "id", "project_id", "source", "received_date", "comment_summary", "priority",
@@ -152,6 +152,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         parent.appendChild(detail);
     }
 
+    function appendSupervisorReview(card, record, feature) {
+        const box = el("section", "tracking-supervisor-feedback");
+        box.appendChild(el("strong", "", "Supervisor feedback"));
+        box.appendChild(el("p", "", "Loading review history…"));
+        card.appendChild(box);
+        api(`/api/supervisor/tool-reviews?project_id=${record.project_id}&feature=${feature}&record_id=${record.id}`).then(reviews => {
+            box.replaceChildren(el("strong", "", "Supervisor feedback"));
+            if (!reviews.length) { box.appendChild(el("p", "", "No supervisor feedback yet.")); return; }
+            reviews.forEach(review => { const entry=el("div","tracking-review-entry"); entry.append(el("span","tracking-state-pill",review.status),el("p","",review.comment||"No written comment."),el("small","",`${review.teacher_name||"Supervisor"} · ${new Date(review.created_at*1000).toLocaleString()}`)); box.appendChild(entry); });
+        }).catch(() => { box.replaceChildren(el("strong", "", "Supervisor feedback"),el("p","","Review history is unavailable.")); });
+    }
+
     function actionButton(label, action, id, className = "") {
         const button = el("button", className, label);
         button.type = "button";
@@ -263,6 +275,27 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         dashboard.appendChild(chartPanel);
 
+        // Accuracy trend uses only measured values entered for saved runs.
+        const accuracyRuns = allProjectRecords.filter(record => Number.isFinite(Number(record.accuracy)) && Number(record.accuracy) >= 0 && Number(record.accuracy) <= 100)
+            .slice().sort((a, b) => String(a.run_date).localeCompare(String(b.run_date)) || Number(a.id) - Number(b.id));
+        const accuracyPanel = el("section", "tracking-chart-panel tracking-accuracy-panel");
+        accuracyPanel.append(el("div", "tracking-panel-kicker", "MODEL PERFORMANCE"), el("h3", "", "Accuracy trend"));
+        if (accuracyRuns.length) {
+            const values = accuracyRuns.map(run => Number(run.accuracy));
+            const latestAccuracy = values[values.length - 1];
+            const averageAccuracy = values.reduce((sum, value) => sum + value, 0) / values.length;
+            accuracyPanel.append(el("p", "tracking-results-note", `${accuracyRuns.length} measured run${accuracyRuns.length === 1 ? "" : "s"} · Latest ${latestAccuracy.toFixed(2)}% · Average ${averageAccuracy.toFixed(2)}%`));
+            const svgNS = "http://www.w3.org/2000/svg";
+            const svg = document.createElementNS(svgNS, "svg"); svg.setAttribute("viewBox", "0 0 640 230"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Accuracy percentage by experiment run");
+            [0,25,50,75,100].forEach(v => { const y = 190 - v * 1.65; const line = document.createElementNS(svgNS,"line"); line.setAttribute("x1","48"); line.setAttribute("x2","620"); line.setAttribute("y1",String(y)); line.setAttribute("y2",String(y)); line.setAttribute("class","tracking-accuracy-gridline"); svg.appendChild(line); const label = document.createElementNS(svgNS,"text"); label.setAttribute("x","8"); label.setAttribute("y",String(y+4)); label.setAttribute("class","tracking-accuracy-axis"); label.textContent = `${v}%`; svg.appendChild(label); });
+            const coords = accuracyRuns.map((run, index) => ({ x: accuracyRuns.length === 1 ? 334 : 55 + index * 560 / (accuracyRuns.length - 1), y: 190 - Number(run.accuracy) * 1.65, run }));
+            if (coords.length > 1) { const line = document.createElementNS(svgNS,"polyline"); line.setAttribute("points",coords.map(p=>`${p.x},${p.y}`).join(" ")); line.setAttribute("class","tracking-accuracy-line"); svg.appendChild(line); }
+            coords.forEach(point => { const circle = document.createElementNS(svgNS,"circle"); circle.setAttribute("cx",String(point.x)); circle.setAttribute("cy",String(point.y)); circle.setAttribute("r","5"); circle.setAttribute("class","tracking-accuracy-point"); circle.setAttribute("aria-label",`${point.run.experiment_name}: ${Number(point.run.accuracy).toFixed(2)}%`); svg.appendChild(circle); });
+            accuracyPanel.appendChild(svg);
+            const labels = el("div", "tracking-accuracy-labels"); coords.slice(-6).forEach(point => labels.appendChild(el("span", "tracking-chip", `${point.run.run_date}: ${Number(point.run.accuracy).toFixed(2)}%`))); accuracyPanel.appendChild(labels);
+        } else accuracyPanel.appendChild(el("p", "tracking-visual-empty", "Accuracy graph will appear after you save measured accuracy (%) for experiment runs. No sample or estimated values are shown."));
+        dashboard.appendChild(accuracyPanel);
+
         const datasetPanel = el("section", "tracking-insight-panel");
         datasetPanel.append(el("h3", "", "Dataset coverage"), el("p", "", uniqueDatasets.size ? `${uniqueDatasets.size} dataset version${uniqueDatasets.size === 1 ? "" : "s"} referenced across ${allProjectRecords.length} saved run${allProjectRecords.length === 1 ? "" : "s"}.` : "Dataset versions will be summarized here as you log runs."));
         if (uniqueDatasets.size) {
@@ -298,6 +331,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             heading.append(titleWrap, el("span", "tracking-state-pill", record.dataset_version || "Dataset not linked"));
             card.appendChild(heading);
             card.append(el("p", "tracking-result-highlight", record.result_summary || "No result summary recorded."));
+            if (Number.isFinite(Number(record.accuracy)) && Number(record.accuracy) >= 0) card.append(el("div", "tracking-accuracy-chip", `Accuracy · ${Number(record.accuracy).toFixed(2)}%`));
             const meta = el("div", "tracking-experiment-meta");
             if (record.random_seed) meta.appendChild(el("span", "tracking-chip", `Seed ${record.random_seed}`));
             if (record.environment) meta.appendChild(el("span", "tracking-chip", "Environment documented"));
@@ -316,6 +350,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             addLink(body, "Artifact", record.artifact_link);
             details.appendChild(body);
             card.appendChild(details);
+            appendSupervisorReview(card, record, "experiment-reproducibility");
             const actions = el("div", "tracking-actions");
             actions.append(actionButton("Edit run", "edit-experiment", record.id, "tracking-small-action"), actionButton("Delete", "delete-experiment", record.id, "tracking-small-action is-danger"));
             card.appendChild(actions);
@@ -457,6 +492,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 });
                 controls.append(statusSelect, actionButton("Details / edit", "edit-feedback", record.id, "tracking-card-edit"));
                 card.appendChild(controls);
+                appendSupervisorReview(card, record, "feedback-resolution");
                 if (record.evidence_link || record.resolution_note) {
                     const evidence = el("details", "tracking-feedback-evidence");
                     evidence.appendChild(el("summary", "", "Resolution evidence"));
@@ -493,6 +529,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             data.id = Number(data.id) || 0;
             data.project_id = Number($("experiment-project").value);
             data.experiment_name = data.experiment_name || "";
+            data.accuracy = Number(data.accuracy);
             await api("/api/experiment-reproducibility", "POST", data);
             closeDialog(experimentDialog, experimentForm, experimentCancel, experimentMessage);
             await loadRecords();

@@ -73,9 +73,8 @@
             ]
         },
         "authorship-agreement": {
-            intro: "Settle paper authorship once with the team. Reuse confirmed project members, record each person's contribution and proposed author order, then update the agreement only if the team decision changes.",
+            intro: "Each student submits only their own contribution using their signed-in account. Everyone in the project can view the full author list, but only the contributor can edit or delete their own record.",
             fields: [
-                { key: "member_id", label: "Member Name", type: "member", required: true },
                 { key: "proposed_order", label: "Proposed Author Order", type: "number", required: true, min: 1, step: 1 },
                 { key: "contribution_roles", label: "Contribution Roles", type: "textarea", required: true, rows: 3, placeholder: "Conceptualization, data curation, analysis, writing, visualization..." },
                 { key: "equal_contribution", label: "Equal Contribution", type: "checkbox" },
@@ -86,7 +85,7 @@
             ]
         },
         "research-budget": {
-            intro: "Project-level research spending. Add an item only when a cost is planned or incurred; the dashboard totals estimated and actual spending by currency. Update the same item instead of creating a duplicate.",
+            intro: "Submit a cost request with its amount first. Your supervisor reviews it; only accepted requests count toward the approved project budget total. Approval is handled by the supervisor, not selected in the student form.",
             fields: [
                 { key: "title", label: "Item Name", type: "text", required: true },
                 { key: "category", label: "Category", type: "select", required: true, options: ["Equipment", "Software / cloud", "Travel", "Printing / publication", "Data collection", "Other"] },
@@ -96,8 +95,7 @@
                 { key: "actual_cost", label: "Actual Cost", type: "number", min: 0, step: 0.01 },
                 { key: "currency", label: "Currency", type: "select", required: true, options: ["BDT", "USD", "EUR", "GBP", "Other"] },
                 { key: "funding_source", label: "Funding Source", type: "text", placeholder: "Grant, department, self-funded..." },
-                { key: "requested_by", label: "Requested By", type: "text" },
-                { key: "approval_status", label: "Approval Status", type: "select", required: true, options: ["Not requested", "Pending", "Approved", "Rejected", "Paid / purchased"] },
+                { key: "requested_by", label: "Requested By", type: "text", placeholder: "Your name" },
                 { key: "expense_date", label: "Expense Date", type: "date" },
                 { key: "receipt_link", label: "Receipt / Invoice Link", type: "url" },
                 { key: "notes", label: "Notes", type: "textarea", rows: 2 }
@@ -316,7 +314,7 @@
     function createRecordCard(feature, record, ctx, refresh) {
         const card = el("article", `rt-record-card${feature === "dataset-registry" ? " rt-dataset-card" : feature === "authorship-agreement" ? " rt-author-record-card" : ""}`);
         const header = el("div", "rt-record-heading");
-        const badgeText = feature === "dataset-registry" ? (record.fields?.sensitivity || "Dataset") : feature === "authorship-agreement" ? (record.fields?.agreement_status || "Proposed") : labels[feature];
+        const badgeText = feature === "dataset-registry" ? `${record.fields?.approval_status || "Pending approval"} · ${record.fields?.sensitivity || "Dataset"}` : feature === "authorship-agreement" ? (record.fields?.agreement_status || "Proposed") : feature === "research-budget" ? (record.fields?.approval_status || "Pending") : labels[feature];
         header.append(el("h3", "", record.title || labels[feature]), el("span", `rt-record-badge${feature === "dataset-registry" ? ` sensitivity-badge sensitivity-${safe(record.fields?.sensitivity).toLowerCase()}` : ""}`, badgeText));
         card.appendChild(header);
         if (feature === "citation-manager") {
@@ -348,6 +346,24 @@
             details.append(dt, dd);
         });
         if (details.children.length) card.appendChild(details);
+        // Supervisor feedback is displayed inside the same research tool record.
+        const reviewBox = el("section", "rt-supervisor-feedback");
+        reviewBox.appendChild(el("strong", "", "Supervisor feedback"));
+        reviewBox.appendChild(el("p", "rt-muted", "Loading review history…"));
+        card.appendChild(reviewBox);
+        api(`/api/supervisor/tool-reviews?project_id=${record.project_id}&feature=${encodeURIComponent(feature)}&record_id=${record.id}`).then(reviews => {
+            reviewBox.replaceChildren(el("strong", "", "Supervisor feedback"));
+            if (!reviews.length) { reviewBox.appendChild(el("p", "rt-muted", "No supervisor feedback yet.")); return; }
+            if (reviews.length) {
+                const latest = reviews[0];
+                reviewBox.appendChild(el("span", "rt-record-badge", latest.status));
+            }
+            reviews.forEach(review => {
+                const entry = el("div", "rt-review-entry");
+                entry.append(el("span", "rt-record-badge", review.status), el("p", "", review.comment || "No written comment."), el("small", "rt-muted", `${review.teacher_name || "Supervisor"} · ${new Date(review.created_at * 1000).toLocaleString()}`));
+                reviewBox.appendChild(entry);
+            });
+        }).catch(() => { reviewBox.replaceChildren(el("strong", "", "Supervisor feedback"), el("p", "rt-muted", "Review history is unavailable.")); });
         if (feature === "dataset-registry") {
             const source = safeExternalLink(record.fields?.source_url, "Open dataset source ↗");
             if (source) card.appendChild(source);
@@ -379,19 +395,34 @@
             card.appendChild(el("p", "rt-caution", "Planning record only — file permissions are not enforced by this feature."));
         }
         const actions = el("div", "rt-actions");
-        const edit = el("button", "rt-secondary", "Edit");
-        edit.type = "button";
-        edit.addEventListener("click", () => loadIntoForm(record));
-        const remove = el("button", "rt-danger", "Delete");
-        remove.type = "button";
-        remove.addEventListener("click", async () => {
-            if (!window.confirm("Delete this saved record? This cannot be undone.")) return;
-            try {
-                await api(`/api/research-tools/${feature}?id=${record.id}`, "DELETE", {});
-                await refresh();
-            } catch (error) { setStatus(feature, error.message, true); }
-        });
-        actions.append(edit, remove);
+        if (record.can_edit) {
+            const edit = el("button", "rt-secondary", "Edit"); edit.type = "button";
+            edit.addEventListener("click", () => loadIntoForm(record));
+            const remove = el("button", "rt-danger", "Delete"); remove.type = "button";
+            remove.addEventListener("click", async () => {
+                if (!window.confirm("Delete this saved record? This cannot be undone.")) return;
+                try { await api(`/api/research-tools/${feature}?id=${record.id}`, "DELETE", {}); await refresh(); }
+                catch (error) { setStatus(feature, error.message, true); }
+            });
+            actions.append(edit, remove);
+        }
+        if (feature === "research-budget" && record.can_review && safe(record.fields?.approval_status) === "Pending") {
+            const approve = el("button", "rt-primary", "Accept request"); approve.type = "button";
+            approve.addEventListener("click", async () => {
+                approve.disabled = true;
+                try { await api(`/api/research-tools/${feature}`, "PUT", { id: record.id, project_id: record.project_id, fields: { ...record.fields, approval_status: "Approved" } }); await refresh(); setStatus(feature, "Budget request accepted and added to the approved total."); }
+                catch (error) { setStatus(feature, error.message, true); }
+                finally { approve.disabled = false; }
+            });
+            const reject = el("button", "rt-danger", "Reject"); reject.type = "button";
+            reject.addEventListener("click", async () => {
+                reject.disabled = true;
+                try { await api(`/api/research-tools/${feature}`, "PUT", { id: record.id, project_id: record.project_id, fields: { ...record.fields, approval_status: "Rejected" } }); await refresh(); setStatus(feature, "Budget request rejected."); }
+                catch (error) { setStatus(feature, error.message, true); }
+                finally { reject.disabled = false; }
+            });
+            actions.append(approve, reject);
+        }
         if (feature === "project-export") {
             const download = el("button", "rt-primary", "Download selected metadata as ZIP");
             download.type = "button";
@@ -654,7 +685,7 @@
         if (record.feature === "risk-decision-log" && instance.controls.get("entry_type")) {
             instance.controls.get("entry_type").dispatchEvent(new Event("change"));
         }
-        instance.saveButton.textContent = "Update Record";
+        instance.saveButton.textContent = ["dataset-registry", "research-budget"].includes(record.feature) ? "Update & Resubmit for Review" : "Update Record";
         instance.cancelButton.hidden = false;
         const panel = instance.form.closest(".rt-form-card");
         if (panel) panel.hidden = false;
@@ -689,6 +720,11 @@
         const definition = definitions[feature];
         const header = el("div", "rt-intro");
         header.append(el("p", "rt-eyebrow", "PROJECT RESEARCH TOOL"), el("p", "rt-description", definition.intro));
+        if (["dataset-registry", "research-budget"].includes(feature)) {
+            header.appendChild(el("p", "rt-approval-guidance", feature === "dataset-registry"
+                ? "Teacher approval is required. Complete the form and select Submit for Review; the dataset will remain pending until your assigned supervisor decides."
+                : "Teacher approval is required before this budget is counted as approved. Complete the form and select Submit for Review."));
+        }
         root.appendChild(header);
         const projectRow = el("div", "rt-project-row");
         const projectLabel = el("label", "", "Research Project");
@@ -704,7 +740,7 @@
             option.textContent = project.title;
             projectSelect.appendChild(option);
         });
-        const autoLoadVisualProject = ["risk-decision-log", "dataset-registry", "team-workload", "authorship-agreement"].includes(feature);
+        const autoLoadVisualProject = ["risk-decision-log", "dataset-registry", "team-workload", "authorship-agreement", "research-budget"].includes(feature);
         if (projects.length && autoLoadVisualProject) projectSelect.value = String(projects[0].id);
         projectLabel.appendChild(projectSelect);
         projectRow.append(projectLabel, el("span", "rt-project-hint", "Records are saved to the selected project and shared with people who can access that project."));
@@ -793,7 +829,7 @@
 
         const visuals = el("div", "rt-feature-visuals");
         root.appendChild(visuals);
-        const addButton = el("button", "rt-primary rt-add-record", "＋ Add item");
+        const addButton = el("button", "rt-primary rt-add-record", feature === "dataset-registry" ? "＋ Register Dataset — Submit for Review" : feature === "research-budget" ? "＋ New Budget Request — Submit for Review" : "＋ Add item — Submit for Review");
         addButton.type = "button";
         const formDialog = el("dialog", "rt-dialog");
         const formCard = el("section", "rt-form-card");
@@ -802,10 +838,8 @@
             form.reset();
             instance.currentID = 0;
             if (feature === "authorship-agreement") {
-                const memberControl = controls.get("member_id");
                 const orderControl = controls.get("proposed_order");
                 const statusControl = controls.get("agreement_status");
-                if (memberControl && instance.context.members.length) memberControl.value = safe(instance.context.members[0].id ?? instance.context.members[0].user_id);
                 if (orderControl) orderControl.value = String(Math.max(0, ...instance.records.map(item => Number(item.fields?.proposed_order) || 0)) + 1);
                 if (statusControl) statusControl.value = "Proposed";
             }
@@ -813,7 +847,7 @@
                 controls.get("entry_type").value = "Risk";
                 controls.get("entry_type").dispatchEvent(new Event("change"));
             }
-            saveButton.textContent = "Save Record";
+            saveButton.textContent = requiresSupervisorApproval ? "Submit for Review" : "Save Record";
             cancelButton.hidden = true;
             formCard.hidden = false;
             setStatus(feature, "");
@@ -827,7 +861,7 @@
         dialogClose.setAttribute("aria-label", "Close form");
         dialogHeading.appendChild(dialogClose);
         formDialog.appendChild(dialogHeading);
-        formCard.append(el("h3", "", "Add a new record"));
+        formCard.append(el("h3", "", "Add a new record — submit for teacher review"));
         const form = document.createElement("form");
         form.className = "rt-form";
         const grid = el("div", "rt-fields-grid");
@@ -860,8 +894,10 @@
             updateRiskFields();
         }
         const actions = el("div", "rt-form-actions");
-        const saveButton = el("button", "rt-primary", "Save Record");
+        const requiresSupervisorApproval = feature !== "team-workload";
+        const saveButton = el("button", "rt-primary", requiresSupervisorApproval ? "Submit for Review" : "Save Record");
         saveButton.type = "submit";
+        if (requiresSupervisorApproval) saveButton.setAttribute("aria-label", "Submit this record to the assigned teacher for approval");
         const cancelButton = el("button", "rt-secondary", "Cancel Edit");
         cancelButton.type = "button";
         cancelButton.hidden = true;
@@ -914,20 +950,24 @@
             renderFeatureVisuals(instance, matches);
             empty.hidden = matches.length > 0;
             empty.textContent = instance.visualFilter ? "No records match this visual filter." : instance.records.length ? "No records match your search." : "No records saved for this project yet.";
-            if (feature === "research-budget" && matches.length) {
+            if (feature === "research-budget" && projectSelect.value) {
+                const budgetRecords = instance.records.filter(record => String(record.project_id) === String(projectSelect.value));
                 const estimatedTotals = new Map();
                 const actualTotals = new Map();
-                matches.forEach(record => {
+                budgetRecords.forEach(record => {
                     const currency = record.fields?.currency || "Other";
                     const estimated = Number(record.fields?.estimated_cost || 0);
-                    if (Number.isFinite(estimated)) estimatedTotals.set(currency, (estimatedTotals.get(currency) || 0) + estimated);
-                    if (record.fields?.actual_cost !== undefined && record.fields.actual_cost !== "") {
+                    if (record.fields?.approval_status === "Approved" && Number.isFinite(estimated)) estimatedTotals.set(currency, (estimatedTotals.get(currency) || 0) + estimated);
+                    if (record.fields?.approval_status === "Approved" && record.fields?.actual_cost !== undefined && record.fields.actual_cost !== "") {
                         const actual = Number(record.fields.actual_cost);
                         if (Number.isFinite(actual)) actualTotals.set(currency, (actualTotals.get(currency) || 0) + actual);
                     }
                 });
                 const formatTotals = totals => Array.from(totals.entries()).map(([currency, total]) => `${currency} ${total.toLocaleString(undefined, { maximumFractionDigits: 2 })}`).join(" · ") || "Not recorded";
-                const summary = el("p", "rt-budget-summary", `Estimated totals: ${formatTotals(estimatedTotals)} · Actual totals: ${formatTotals(actualTotals)}`);
+                const pendingCount = budgetRecords.filter(record => record.fields?.approval_status === "Pending").length;
+                const approvedCount = budgetRecords.filter(record => record.fields?.approval_status === "Approved").length;
+                const rejectedCount = budgetRecords.filter(record => record.fields?.approval_status === "Rejected").length;
+                const summary = el("p", "rt-budget-summary", `Approved budget total: ${formatTotals(estimatedTotals)} · Approved actual spending: ${formatTotals(actualTotals)} · ${pendingCount} pending request(s) · ${approvedCount} accepted · ${rejectedCount} rejected`);
                 list.appendChild(summary);
             }
             matches.forEach(record => list.appendChild(createRecordCard(feature, record, instance.context, loadRecords)));
@@ -939,10 +979,8 @@
             form.reset();
             instance.currentID = 0;
             if (feature === "authorship-agreement") {
-                const memberControl = controls.get("member_id");
                 const orderControl = controls.get("proposed_order");
                 const statusControl = controls.get("agreement_status");
-                if (memberControl && instance.context.members.length) memberControl.value = safe(instance.context.members[0].id ?? instance.context.members[0].user_id);
                 if (orderControl) orderControl.value = String(Math.max(0, ...instance.records.map(item => Number(item.fields?.proposed_order) || 0)) + 1);
                 if (statusControl) statusControl.value = "Proposed";
             }
@@ -950,7 +988,7 @@
                 controls.get("entry_type").value = "Risk";
                 controls.get("entry_type").dispatchEvent(new Event("change"));
             }
-            saveButton.textContent = "Save Record";
+            saveButton.textContent = requiresSupervisorApproval ? "Submit for Review" : "Save Record";
             cancelButton.hidden = true;
         }
 
@@ -964,9 +1002,6 @@
                     if (!["paper", "member", "task", "gap", "question"].includes(field.type)) continue;
                     const old = controls.get(field.key);
                     let previousValue = old.value;
-                    if (!previousValue && feature === "authorship-agreement" && field.key === "member_id" && fresh.members.length) {
-                        previousValue = safe(fresh.members[0].id ?? fresh.members[0].user_id);
-                    }
                     const replacement = document.createElement("select");
                     replacement.id = old.id;
                     replacement.name = old.name;
@@ -992,13 +1027,17 @@
             }
             const payload = { id: instance.currentID, project_id: Number(projectSelect.value), fields };
             saveButton.disabled = true;
-            setStatus(feature, instance.currentID ? "Updating record..." : "Saving record...");
+            setStatus(feature, requiresSupervisorApproval
+                ? (instance.currentID ? "Updating and resubmitting for teacher review..." : "Submitting to your assigned teacher for review...")
+                : (instance.currentID ? "Updating record..." : "Saving record..."));
             try {
                 await api(`/api/research-tools/${feature}`, instance.currentID ? "PUT" : "POST", payload);
                 resetForm();
                 if (formDialog.open) formDialog.close();
                 await loadRecords();
-                setStatus(feature, "Record saved successfully.");
+                setStatus(feature, requiresSupervisorApproval
+                    ? "Submitted successfully. Your assigned teacher has been notified. Check the Supervisor feedback section on this record for comments and decisions."
+                    : "Record saved successfully.");
             } catch (error) { setStatus(feature, error.message, true); }
             finally { saveButton.disabled = false; }
         });

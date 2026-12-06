@@ -45,3 +45,23 @@ go run .
 - Teacher template-এ `advanced-research.js`-এর প্রয়োজনীয় সব element ID আছে: passed.
 - `gofmt`: passed.
 - Full `go test ./...`: এই environment-এ Go module proxy DNS/network failure-এর কারণে সম্পন্ন হয়নি; local machine-এ চালিয়ে verify করুন।
+
+## ResearchBridge AI Assistant (Gemini)
+
+Student এবং Teacher dashboard-এ নিচের ডান পাশে **AI Assistant** button দেখা যাবে। এটি Go backend-এর `/api/ai/assistant` endpoint দিয়ে Gemini API-তে request পাঠায়; API key কখনো browser JavaScript-এ পাঠানো হয় না।
+
+1. Google AI Studio থেকে Gemini API key তৈরি করুন: https://aistudio.google.com/ ।
+2. Project root-এর `.env` ফাইলে নিচের মানগুলো যোগ করুন (নিজের key বসান):
+
+```env
+GEMINI_API_KEY=your_api_key_here
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+3. Server restart করুন। Dashboard-এ AI Assistant খুলে প্রশ্ন পাঠান।
+
+**গুরুত্বপূর্ণ:** `.env` Git-এ commit করবেন না এবং API key কাউকে পাঠাবেন না। Free tier-এর quota/rate limit থাকে এবং Google-এর বর্তমান Free Tier terms অনুযায়ী submitted content product improvement-এ ব্যবহৃত হতে পারে। তাই confidential participant information, personal identifiers, passwords, unpublished sensitive data বা institutional confidential material AI chat-এ paste করবেন না। AI-এর উত্তর, references এবং ethics-related suggestions যাচাই করে নিন; AI কোনো institutional approval বা supervisor decision-এর বিকল্প নয়।
+
+**Implementation notes:** Chat history browser tab-এ সাময়িকভাবে থাকে; database-এ save করা হয় না। Backend কেবল signed-in user-এর role এবং নির্বাচিত research topic model instruction-এ দেয়; dashboard-এর private project records নিজে থেকে Gemini-তে পাঠায় না। Model পরিবর্তন করতে `GEMINI_MODEL` environment variable ব্যবহার করুন।
+
+**Verification:** `node --check web/assets/researchbridge-ai.js` এবং `gofmt` চালানো হয়েছে। এই build environment-এ Go module proxy-তে network/DNS access না থাকায় `go test ./...` dependency download করতে পারেনি; নিজের machine-এ dependencies available থাকা অবস্থায় `go test ./...` চালিয়ে নিন।

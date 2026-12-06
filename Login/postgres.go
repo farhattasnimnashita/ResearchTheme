@@ -128,6 +128,10 @@ func openPostgresSchema(connection, schema string) (*Database, error) {
 		return nil, errors.New("PostgreSQL schema setup failed: check database CREATE privileges and existing researchbridge tables")
 	}
 	database := &Database{DB: db, postgres: true}
+	if err := (&App{db: database}).collapseDuplicateSupervisionNotifications(); err != nil {
+		db.Close()
+		return nil, errors.New("could not clean duplicate supervision notifications")
+	}
 	if err := migrateSupervisionReminders(database); err != nil {
 		db.Close()
 		return nil, errors.New("could not repair supervision reminder schedule")
@@ -151,6 +155,10 @@ func openPostgresSchema(connection, schema string) (*Database, error) {
 	if err := migrateResearchTools(database); err != nil {
 		db.Close()
 		return nil, errors.New("could not initialize project research tools")
+	}
+	if err := migrateSupervisorToolReviews(database); err != nil {
+		db.Close()
+		return nil, errors.New("could not initialize supervisor research tool reviews")
 	}
 	if err := migrateChat(database); err != nil {
 		db.Close()
