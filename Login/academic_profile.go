@@ -99,6 +99,23 @@ func (a *App) studentAcademicProfile(w http.ResponseWriter, r *http.Request) {
 		srows.Close()
 		var interests string
 		_ = a.db.QueryRow(`SELECT interests FROM student_academic_interests WHERE user_id=?`, u.ID).Scan(&interests)
+		// Existing accounts may have saved Skills and Interests in the former
+		// profile editor. Prefill the single Academic Profile editor from those
+		// values until the student saves it there.
+		if len(skills) == 0 || strings.TrimSpace(interests) == "" {
+			var legacySkills, legacyInterests string
+			_ = a.db.QueryRow(`SELECT COALESCE(expertise,''),COALESCE(interests,'') FROM researcher_profiles WHERE user_id=?`, u.ID).Scan(&legacySkills, &legacyInterests)
+			if len(skills) == 0 && strings.TrimSpace(legacySkills) != "" {
+				for _, skill := range strings.Split(legacySkills, ",") {
+					if skill = strings.TrimSpace(skill); skill != "" {
+						skills = append(skills, skill)
+					}
+				}
+			}
+			if strings.TrimSpace(interests) == "" {
+				interests = legacyInterests
+			}
+		}
 		reply(w, 200, map[string]any{"records": records, "skills": skills, "interests": interests})
 		return
 	}
@@ -167,6 +184,15 @@ func (a *App) studentAcademicProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err = tx.Exec(`INSERT INTO student_academic_interests(user_id,interests,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET interests=excluded.interests,updated_at=excluded.updated_at`, u.ID, strings.TrimSpace(in.Interests), time.Now().Unix()); err != nil {
 		fail(w, 500, "Could not save interests.")
+		return
+	}
+	// Keep the existing student directory/search profile in sync so students
+	// only need to maintain Skills and Interests in one place. CGPA stays in
+	// the private academic tables above.
+	if _, err = tx.Exec(`INSERT INTO researcher_profiles(user_id,interests,expertise) VALUES(?,?,?)
+		ON CONFLICT(user_id) DO UPDATE SET interests=excluded.interests,expertise=excluded.expertise`,
+		u.ID, strings.TrimSpace(in.Interests), strings.Join(clean, ", ")); err != nil {
+		fail(w, 500, "Could not sync searchable skills and interests.")
 		return
 	}
 	if err = tx.Commit(); err != nil {

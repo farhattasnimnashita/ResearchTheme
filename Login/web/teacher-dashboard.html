@@ -11,7 +11,7 @@
  <link rel="stylesheet" href="/assets/advanced-research.css?v=20261128-teacher">
  <link rel="stylesheet" href="/assets/dashboard-ux.css?v=20261119-ux1">
  <link rel="stylesheet" href="/assets/theme.css">
- <link rel="stylesheet" href="/assets/teacher-layout.css?v=20261119-ux1">
+ <link rel="stylesheet" href="/assets/teacher-layout.css?v=20261208-communication-ux1">
  <script src="/assets/theme.js?v=20261207-theme-toolbar2"></script>
 <script src="/assets/dashboard-ux.js?v=20261119-ux1" defer></script>
 <script src="/assets/teacher-dashboard.js?v=20261207-no-periodic-refresh-lazy-workspace2" defer></script>
@@ -40,8 +40,6 @@
   <nav aria-label="Workspace navigation" id="main-nav">
    <a href="#overview" data-page="overview"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Dashboard</span></a>
    <a href="#tools/team" data-tool="team"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5"/></svg><span>Assigned Teams</span></a>
-   <a href="/communication"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Communication</span></a>
-   <a href="#research" data-page="research"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M8 10h5M8 13h3"/></svg><span>Advanced Research Portal</span></a>
    <a href="#requests" data-page="requests"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM4 6l8 6 8-6"/></svg><span>Supervision Requests</span></a>
    <a href="#proposals" data-page="proposals"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8M8 17h5"/></svg><span>Proposal Review</span></a>
    <a href="#tools/milestone" data-tool="milestone"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V3m0 1h14l-3 4 3 4H5"/></svg><span>Milestones</span></a>
@@ -50,6 +48,9 @@
   </nav>
   <details class="more-tools"><summary>Additional research tools</summary><nav id="tools-nav" aria-label="More supervision tools"></nav></details>
   <a class="queue-link" href="#review" data-page="review">Pending work & notifications <span id="pending-badge" class="count"></span></a>
+  <nav class="sidebar-bottom-nav" id="communication-nav" aria-label="Communication">
+   <a href="/communication" aria-label="Communication"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Communication</span></a>
+  </nav>
   <div class="sidebar-end"><p id="sidebar-user"></p><strong>Guide ideas. Inspire discovery.</strong><p class="subtle">Help your teams take the next step in research.</p><a id="student-back" href="/dashboard/student" hidden>← Student dashboard</a></div>
  </aside>
  <main class="research-main">

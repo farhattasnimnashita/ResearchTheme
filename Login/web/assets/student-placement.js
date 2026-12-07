@@ -43,7 +43,7 @@
     return [...byProjectID.values()];
   }
 
-  function renderProjects(projects) {
+  function renderProjects(projects, allAccessibleProjects) {
     grid.setAttribute("aria-busy", "false");
 
     if (!projects.length) {
@@ -75,33 +75,56 @@
       }).join("");
     }
 
+    // MY TEAM describes confirmed membership, not the number of proposals
+    // that happen to be approved. Count only real owner/member relationships.
+    const hasConfirmedTeam = allAccessibleProjects.some(project =>
+      Number(project?.team_size) > 1
+    );
     const summary = document.getElementById("dashboard-team-summary");
     if (summary) {
-      summary.textContent = projects.length === 0
-        ? "No accepted teams yet"
-        : projects.length === 1
-          ? "1 research project"
-          : `${projects.length} research projects`;
-      summary.closest(".card")?.classList.toggle("team-is-confirmed", projects.length > 0);
+      summary.innerHTML = hasConfirmedTeam
+        ? 'Team joined <span class="team-done-pill" aria-label="Team membership completed">✓ Done</span>'
+        : "No team yet";
+      summary.closest(".card")?.classList.toggle("team-is-confirmed", hasConfirmedTeam);
     }
   }
 
-  async function loadProjects() {
-    try {
-      const response = await fetch("/api/projects", {
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { "Accept": "application/json" }
-      });
-      if (!response.ok) throw new Error("Could not load research projects");
+  let loadingProjects = false;
+  let refreshQueued = false;
 
-      const projects = await response.json();
-      renderProjects(uniqueActiveProjects(Array.isArray(projects) ? projects : []));
-    } catch (error) {
-      grid.setAttribute("aria-busy", "false");
-      grid.innerHTML = '<div class="rb-project-empty" role="status">Your research teams could not be loaded right now. Please refresh the dashboard.</div>';
-      // Keep the dashboard itself usable if the project endpoint is temporarily unavailable.
-      console.warn("Research team cards could not be refreshed:", error);
+  async function loadProjects() {
+    // Several page events can fire together (focus, visibility and membership
+    // updates). Serialize refreshes so an older response cannot overwrite a
+    // newer team state and make the summary appear to change repeatedly.
+    if (loadingProjects) {
+      refreshQueued = true;
+      return;
+    }
+
+    loadingProjects = true;
+    try {
+      do {
+        refreshQueued = false;
+        try {
+          const response = await fetch("/api/projects", {
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { "Accept": "application/json" }
+          });
+          if (!response.ok) throw new Error("Could not load research projects");
+
+          const data = await response.json();
+          const accessibleProjects = Array.isArray(data) ? data : [];
+          renderProjects(uniqueActiveProjects(accessibleProjects), accessibleProjects);
+        } catch (error) {
+          grid.setAttribute("aria-busy", "false");
+          grid.innerHTML = '<div class="rb-project-empty" role="status">Your research teams could not be loaded right now. Please refresh the dashboard.</div>';
+          // Keep the last confirmed MY TEAM status if the API is temporarily unavailable.
+          console.warn("Research team cards could not be refreshed:", error);
+        }
+      } while (refreshQueued);
+    } finally {
+      loadingProjects = false;
     }
   }
 

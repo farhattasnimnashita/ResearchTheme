@@ -200,24 +200,6 @@ loadMyProfile();
                 </label>
             </p>
             <p>
-    <label>Skills<br>
-        <textarea name="expertise"
-                  rows="3"
-                  maxlength="1500"
-                  placeholder="C++, Python, Java, Web Development"></textarea>
-    </label>
-</p>
-
-<p>
-    <label>Research Interests<br>
-        <textarea name="interests"
-                  rows="3"
-                  maxlength="1500"
-                  placeholder="Artificial Intelligence, Machine Learning"></textarea>
-    </label>
-</p>
-
-<p>
     <label>About Me<br>
         <textarea name="bio"
                   rows="4"
@@ -269,8 +251,6 @@ loadMyProfile();
                 ["Department", user.department],
                 ["Academic Year", user.academic_year],
                 ["Semester", user.semester],
-["Skills", user.extra?.expertise || "Not added"],
-["Research Interests", user.extra?.interests || "Not added"],
 ["About Me", user.extra?.bio || "Not added"]
             ];
 
@@ -303,8 +283,6 @@ if (!extraResponse.ok) {
 
 const extra = await extraResponse.json();
 
-form.elements.namedItem("expertise").value = extra.expertise || "";
-form.elements.namedItem("interests").value = extra.interests || "";
 form.elements.namedItem("bio").value = extra.bio || "";
                 for (const key of [
                     "name", "institution", "department",
@@ -378,9 +356,7 @@ form.addEventListener("submit", async event => {
         const extra = await extraResponse.json();
         await sendJSON("/api/researcher-profile", {
             ...extra,
-            bio: values.bio,
-            expertise: values.expertise,
-            interests: values.interests
+            bio: values.bio
         });
 
         const user = await readProfile();
@@ -473,10 +449,7 @@ if (studentLogoutButton) {
 }
 
 
-/* Team Invitation Notifications */
-
-/* Notification Bell Dropdown */
-
+/* Student Notifications */
 (() => {
     const bell = document.getElementById("notification-bell");
     const panel = document.getElementById("notification-panel");
@@ -489,11 +462,8 @@ if (studentLogoutButton) {
     const escapeHTML = value => String(value ?? "").replace(
         /[&<>"']/g,
         c => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
+            "&": "&amp;", "<": "&lt;", ">": "&gt;",
+            '"': "&quot;", "'": "&#39;"
         })[c]
     );
 
@@ -502,7 +472,6 @@ if (studentLogoutButton) {
             credentials: "same-origin",
             cache: "no-store"
         };
-
         if (data !== undefined) {
             options.method = "POST";
             options.headers = {
@@ -511,97 +480,146 @@ if (studentLogoutButton) {
             };
             options.body = JSON.stringify(data);
         }
-
         const response = await fetch(url, options);
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.error || "Request failed.");
-        }
-
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Request failed.");
         return result;
     }
 
     function studentNotificationLink(notification) {
-        const savedRoute = String(notification?.route || "");
-        if (savedRoute.includes("research-ethics") || savedRoute.includes("ethics_review")) return "#notifications";
-        if (savedRoute) return savedRoute;
         const kind = String(notification?.kind || "");
+        const savedRoute = String(notification?.route || "").trim();
+
+        // Only use local hash destinations returned by the server. Older absolute
+        // dashboard URLs are reduced to their hash so they do not become nested hashes.
+        if (savedRoute.includes("research-ethics") || kind === "ethics_review") {
+            return "#supervisor";
+        }
+        if (savedRoute.startsWith("#")) return savedRoute;
+        const hashAt = savedRoute.indexOf("#");
+        if (hashAt >= 0) return savedRoute.slice(hashAt);
+
         if (kind === "meeting") return notification?.target_id ? `#meetings/${Number(notification.target_id)}` : "#meetings";
-        if (kind === "milestone") return notification?.target_id ? `#milestones/${Number(notification.target_id)}` : "#milestones";
+        if (kind === "milestone" || kind === "task") return notification?.target_id ? `#milestones/${Number(notification.target_id)}` : "#milestones";
         if (kind === "submission" || kind === "proposal") return "#proposal";
         if (kind === "final_submission") return "#final-submission";
-        if (kind === "file" || kind === "workspace_file") return "#files";
-        if (kind === "ethics_review") return "#notifications";
+        if (kind === "file" || kind === "workspace_file") return "#final-submission";
+        if (kind === "feedback" || kind === "review" || kind === "supervisor_tool_review") return "#feedback-resolution";
         if (kind === "dataset-registry") return "#dataset-registry";
         if (kind === "research-budget") return "#research-budget";
-        if (kind === "experiment-reproducibility") return "#experiment-reproducibility";
-        if (kind === "feedback-resolution") return "#feedback-resolution-tracker";
-        return "";
+        if (kind === "experiment_review" || kind === "experiment-reproducibility") return "#experiment-reproducibility";
+        if (kind === "feedback-resolution") return "#feedback-resolution";
+        if (kind === "risk-decision-log") return "#risk-decision-log";
+        if (kind === "request") return "#supervisor";
+        return "#dashboard";
+    }
+
+    function notificationIcon(kind) {
+        const icons = {
+            meeting: "📅", milestone: "🎯", task: "✅",
+            submission: "📄", proposal: "📝", final_submission: "🎓",
+            file: "📎", workspace_file: "📎", feedback: "💬",
+            review: "💬", supervisor_tool_review: "💬",
+            "dataset-registry": "🗂️", "research-budget": "💰",
+            experiment_review: "🧪", "experiment-reproducibility": "🧪",
+            "feedback-resolution": "💬", "risk-decision-log": "⚠️",
+            request: "👩‍🏫", ethics_review: "📘"
+        };
+        return icons[String(kind || "")] || "🔔";
+    }
+
+    function updateBadge(invites, updates) {
+        const unread = updates.filter(n => !n.read_at).length;
+        const total = invites.length + unread;
+        badge.textContent = total > 99 ? "99+" : String(total);
+        badge.hidden = total === 0;
+        bell.setAttribute(
+            "aria-label",
+            `Notifications: ${unread} unread updates and ${invites.length} pending invitations`
+        );
+    }
+
+    function renderNotifications(invites, updates) {
+        const unread = updates.filter(n => !n.read_at).length;
+        list.innerHTML = `
+            <section class="student-notification-section" aria-label="Team invitations">
+                <div class="student-notification-section-head">
+                    <h4>Team Invitations</h4>
+                    <span class="student-notification-count">${invites.length} pending</span>
+                </div>
+                ${invites.length ? invites.map(inv => `
+                    <article class="student-invitation-card">
+                        <div class="student-notification-card-icon" aria-hidden="true">👥</div>
+                        <div class="student-notification-card-body">
+                            <strong>New team invitation</strong>
+                            <p><b>${escapeHTML(inv.name)}</b> invited you to join <b>${escapeHTML(inv.title)}</b>.</p>
+                            <div class="bell-actions">
+                                <button type="button" class="button"
+                                    data-invite-id="${Number(inv.id)}" data-accept="true">Accept</button>
+                                <button type="button" class="button secondary"
+                                    data-invite-id="${Number(inv.id)}" data-accept="false">Reject</button>
+                            </div>
+                        </div>
+                    </article>
+                `).join("") : '<p class="student-notification-empty">No pending invitations.</p>'}
+            </section>
+
+            <section class="student-notification-section" aria-label="Recent activity">
+                <div class="student-notification-section-head">
+                    <h4>Recent Activity</h4>
+                    <span class="student-notification-count">${unread} unread</span>
+                </div>
+                ${unread ? '<button type="button" class="student-notification-mark-all" data-mark-all-notifications>Mark all as read</button>' : ""}
+                ${updates.length ? updates.map(n => {
+                    const href = studentNotificationLink(n);
+                    const read = Boolean(n.read_at);
+                    const date = Number(n.created_at) > 0
+                        ? new Date(Number(n.created_at) * 1000).toLocaleString()
+                        : "";
+                    return `
+                        <a class="student-notification-card student-notification-link${read ? " is-read" : " is-unread"}"
+                           href="${escapeHTML(href)}" data-notification-id="${Number(n.id)}">
+                            <span class="student-notification-card-icon" aria-hidden="true">${notificationIcon(n.kind)}</span>
+                            <span class="student-notification-card-body">
+                                <span class="student-notification-text">${escapeHTML(n.message)}</span>
+                                <span class="student-notification-meta">${escapeHTML(date)}</span>
+                                <span class="student-notification-open">Open related page <span aria-hidden="true">→</span></span>
+                            </span>
+                            <span class="student-notification-dot" aria-hidden="true"></span>
+                        </a>`;
+                }).join("") : '<p class="student-notification-empty">No recent activity yet.</p>'}
+            </section>
+        `;
     }
 
     let loading = false;
 
-    async function loadNotifications() {
+    async function loadNotifications(markVisibleAsRead = false) {
         if (loading) return;
         loading = true;
-
         try {
-            const [invites, updates] = await Promise.all([
+            const [invites, fetchedUpdates] = await Promise.all([
                 api("/api/invitations"),
                 api("/api/notifications")
             ]);
+            const safeInvites = Array.isArray(invites) ? invites : [];
+            let updates = Array.isArray(fetchedUpdates) ? fetchedUpdates : [];
 
-            const unread = updates.filter(n => !n.read_at).length;
-            const total = invites.length + unread;
+            // Opening the inbox marks the displayed updates as seen, just like
+            // the teacher inbox. Pending invitations remain actionable/unread.
+            if (markVisibleAsRead && updates.some(n => !n.read_at)) {
+                try {
+                    await api("/api/notifications", {});
+                    const now = Math.floor(Date.now() / 1000);
+                    updates = updates.map(n => n.read_at ? n : { ...n, read_at: now });
+                } catch (error) {
+                    message.textContent = "Could not update read status: " + error.message;
+                }
+            }
 
-            badge.textContent = total > 99 ? "99+" : String(total);
-            badge.hidden = total === 0;
-
-            list.innerHTML = `
-                <h4>Team Invitations</h4>
-
-                ${invites.map(inv => `
-                    <div class="bell-item">
-                        <strong>New Team Invitation</strong>
-                        <p>
-                            ${escapeHTML(inv.name)}
-                            invited you to join
-                            ${escapeHTML(inv.title)}.
-                        </p>
-
-                        <div class="bell-actions">
-                            <button type="button" class="button"
-                                data-invite-id="${Number(inv.id)}"
-                                data-accept="true">
-                                Accept
-                            </button>
-
-                            <button type="button" class="button secondary"
-                                data-invite-id="${Number(inv.id)}"
-                                data-accept="false">
-                                Reject
-                            </button>
-                        </div>
-                    </div>
-                `).join("") || "<p>No pending invitations.</p>"}
-
-                <h4>Recent Activity</h4>
-                ${unread ? '<button type="button" class="button secondary notification-mark-all" data-mark-all-notifications>Mark all as read</button>' : ''}
-
-                ${updates.map(n => {
-                    const href = studentNotificationLink(n);
-                    return `
-                    <a class="bell-item bell-notification-link${n.read_at ? '' : ' unread'}" href="${escapeHTML(href)}" data-notification-id="${Number(n.id)}">
-                        <p>${escapeHTML(n.message)}</p>
-                        <small>${new Date(n.created_at * 1000).toLocaleString()}</small>
-                        <span class="mini">Open related feature →</span>
-                    </a>`;
-                }).join("") || "<p>No recent activity.</p>"}
-            `;
-
-            message.textContent = "";
-
+            updateBadge(safeInvites, updates);
+            renderNotifications(safeInvites, updates);
+            if (!message.textContent.startsWith("Could not update")) message.textContent = "";
         } catch (error) {
             message.textContent = "❌ " + error.message;
         } finally {
@@ -612,9 +630,9 @@ if (studentLogoutButton) {
     bell.addEventListener("click", async () => {
         panel.hidden = !panel.hidden;
         bell.setAttribute("aria-expanded", String(!panel.hidden));
-
         if (!panel.hidden) {
-            await loadNotifications();
+            message.textContent = "";
+            await loadNotifications(true);
         }
     });
 
@@ -622,38 +640,49 @@ if (studentLogoutButton) {
         const noticeLink = event.target.closest("a[data-notification-id]");
         if (noticeLink) {
             event.preventDefault();
-            try { await api(`/api/notifications/${Number(noticeLink.dataset.notificationId)}/read`, {}); }
-            catch (error) { message.textContent = error.message; }
-            const href = noticeLink.getAttribute('href') || '#dashboard';
-            if (location.hash === href) window.dispatchEvent(new Event('hashchange')); else location.hash = href;
-            await loadNotifications();
+            const href = noticeLink.getAttribute("href") || "#dashboard";
+            try {
+                await api(`/api/notifications/${Number(noticeLink.dataset.notificationId)}/read`, {});
+            } catch (error) {
+                message.textContent = "❌ " + error.message;
+                return;
+            }
+
+            panel.hidden = true;
+            bell.setAttribute("aria-expanded", "false");
+            if (location.hash === href) {
+                window.dispatchEvent(new Event("hashchange"));
+            } else {
+                location.hash = href;
+            }
+            await loadNotifications(false);
             return;
         }
+
         const markAll = event.target.closest("button[data-mark-all-notifications]");
         if (markAll) {
             markAll.disabled = true;
-            try { await api("/api/notifications", {}); await loadNotifications(); }
-            catch (error) { message.textContent = error.message; markAll.disabled = false; }
+            try {
+                await api("/api/notifications", {});
+                await loadNotifications(false);
+            } catch (error) {
+                message.textContent = "❌ " + error.message;
+                markAll.disabled = false;
+            }
             return;
         }
+
         const button = event.target.closest("button[data-invite-id]");
         if (!button) return;
-
         button.disabled = true;
-
         try {
             const result = await api("/api/invitations", {
                 id: Number(button.dataset.inviteId),
                 accept: button.dataset.accept === "true"
             });
-
-            await loadNotifications();
+            await loadNotifications(false);
             message.textContent = "✅ " + result.message;
-
-            window.dispatchEvent(
-                new Event("team-members-changed")
-            );
-
+            window.dispatchEvent(new Event("team-members-changed"));
         } catch (error) {
             message.textContent = "❌ " + error.message;
             button.disabled = false;
@@ -669,12 +698,13 @@ if (studentLogoutButton) {
 
     setInterval(() => {
         if (document.visibilityState === "visible") {
-            loadNotifications();
+            loadNotifications(!panel.hidden);
         }
     }, 15000);
 
-    loadNotifications();
+    loadNotifications(false);
 })();
+
 
 /* Student Profile Picture */
 (() => {

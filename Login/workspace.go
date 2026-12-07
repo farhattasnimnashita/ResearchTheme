@@ -373,6 +373,14 @@ func (a *App) invitations(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		// Persist the decision so the invitation leaves the pending inbox
+		// and every team-history view shows the same final state.
+		finalStatus := status
+		if _, err = tx.Exec("UPDATE workspace_records SET status=?,updated_at=? WHERE id=? AND assignee_id=? AND kind='invitation' AND status='pending'", finalStatus, time.Now().Unix(), in.ID, u.ID); err != nil {
+			fail(w, 500, "Could not update invitation status.")
+			return
+		}
+
 		if err = tx.Commit(); err != nil {
 			fail(w, 500, "Could not finish invitation.")
 			return
@@ -390,7 +398,7 @@ func (a *App) invitations(w http.ResponseWriter, r *http.Request) {
 		return
 
 	}
-	rows, e := a.db.Query("SELECT r.id,p.title,u.name,r.status,r.updated_at FROM workspace_records r JOIN projects p ON p.id=r.project_id JOIN users u ON u.id=r.author_id WHERE r.kind='invitation' AND r.assignee_id=? ORDER BY r.updated_at DESC,r.id DESC", u.ID)
+	rows, e := a.db.Query("SELECT r.id,p.title,u.name,r.status,r.updated_at FROM workspace_records r JOIN projects p ON p.id=r.project_id JOIN users u ON u.id=r.author_id WHERE r.kind='invitation' AND r.assignee_id=? AND r.status='pending' ORDER BY r.updated_at DESC,r.id DESC", u.ID)
 	if e != nil {
 		fail(w, 500, "Could not load invitations.")
 		return
@@ -857,6 +865,7 @@ func (a *App) notifications(w http.ResponseWriter, r *http.Request) {
 	rows, e := a.db.Query(`SELECT n.id,n.project_id,n.kind,n.message,n.read_at,n.created_at,COALESCE(n.target_type,''),COALESCE(n.target_id,0)
         FROM workspace_notifications n JOIN projects p ON p.id=n.project_id
         WHERE n.user_id=? AND (p.student_id=? OR p.teacher_id=? OR EXISTS(SELECT 1 FROM team_members WHERE project_id=p.id AND user_id=?))
+          AND (n.kind <> 'request' OR p.supervision_status='pending')
         ORDER BY n.id DESC LIMIT 100`, u.ID, u.ID, u.ID, u.ID)
 	if e != nil {
 		fail(w, 500, "Could not load notifications.")

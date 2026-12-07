@@ -74,6 +74,11 @@ func TestTeacherAndStudentCanParticipateInMultipleProjects(t *testing.T) {
 	if len(studentProjects) != 2 {
 		t.Fatalf("student should be listed in both projects, got %d", len(studentProjects))
 	}
+	for _, project := range studentProjects {
+		if project.TeamSize != 2 {
+			t.Fatalf("project %d should report its owner and one accepted member, got team_size=%d", project.ID, project.TeamSize)
+		}
+	}
 
 	capacity := call(t, a, "GET", "/api/supervision-capacity", nil, teacher)
 	expect(t, capacity, 200)

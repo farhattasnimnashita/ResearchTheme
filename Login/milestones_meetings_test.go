@@ -510,7 +510,16 @@ func TestMilestoneProgressAndReviewsAreIndependentPerStudent(t *testing.T) {
 	if ownerView.ReviewStatus != reviewApproved || teammateView.ReviewStatus != reviewPending {
 		t.Fatalf("reviewing one student changed another student's state: owner=%s teammate=%s", ownerView.ReviewStatus, teammateView.ReviewStatus)
 	}
-	if len(ownerView.Submissions) != 1 || len(teammateView.Submissions) != 1 {
-		t.Fatal("students should see only their own submission history")
+	if len(ownerView.Submissions) != 2 || len(teammateView.Submissions) != 2 {
+		t.Fatalf("all confirmed teammates should see the shared milestone submission history: owner=%d teammate=%d", len(ownerView.Submissions), len(teammateView.Submissions))
+	}
+	foundOwnersFileForTeammate := false
+	for _, submission := range teammateView.Submissions {
+		if submission.SubmittedByID == ownerID && submission.Note == "Owner's methodology draft" {
+			foundOwnersFileForTeammate = true
+		}
+	}
+	if !foundOwnersFileForTeammate {
+		t.Fatal("teammate could not see the owner's shared milestone submission")
 	}
 }

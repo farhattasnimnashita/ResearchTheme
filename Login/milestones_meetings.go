@@ -678,11 +678,10 @@ func (a *App) milestones(w http.ResponseWriter, r *http.Request) {
 			list = append(list, v)
 		}
 		subSQL := "SELECT s.id,s.record_id,s.submitted_by,u.name,s.note,s.evidence,s.progress,s.submitted_at,s.decision,s.reason,COALESCE(rv.name,''),s.reviewed_at FROM milestone_submissions s JOIN users u ON u.id=s.submitted_by LEFT JOIN users rv ON rv.id=s.reviewed_by WHERE s.project_id IN (" + placeholders(len(args)) + ")"
+		// Milestones and their evidence are shared by the whole confirmed team.
+		// Progress/review state remains per-student in milestone_member_state,
+		// while every teammate can see the team's submission history and files.
 		subArgs := append([]any{}, args...)
-		if u.Role == "student" {
-			subSQL += " AND s.submitted_by=?"
-			subArgs = append(subArgs, u.ID)
-		}
 		subs, err := a.db.Query(subSQL+" ORDER BY s.id", subArgs...)
 		if err != nil {
 			fail(w, 500, "Could not load submission history.")

@@ -23,11 +23,14 @@ func (a *App) teamStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.db.Query(`
       SELECT r.id, r.assignee_id, target.name, target.email, r.status, r.updated_at,
-             CASE WHEN r.assignee_id=? THEN 1 ELSE 0 END
+             CASE WHEN EXISTS (
+               SELECT 1 FROM team_members tm
+               WHERE tm.project_id=r.project_id AND tm.user_id=r.assignee_id
+             ) THEN 1 ELSE 0 END
       FROM workspace_records r
       JOIN users target ON target.id=r.assignee_id
       WHERE r.project_id=? AND r.kind='invitation'
-      ORDER BY r.updated_at DESC, r.id DESC`, ownerID, id)
+      ORDER BY r.updated_at DESC, r.id DESC`, id)
 	if err != nil {
 		fail(w, 500, "Could not load team history.")
 		return
@@ -37,10 +40,16 @@ func (a *App) teamStatus(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var rid, uid, updated int64
 		var name, email, status string
-		var isOwner int
-		if rows.Scan(&rid, &uid, &name, &email, &status, &updated, &isOwner) != nil {
+		var isTeamMember int
+		if rows.Scan(&rid, &uid, &name, &email, &status, &updated, &isTeamMember) != nil {
 			fail(w, 500, "Could not read team history.")
 			return
+		}
+		// An accepted invitation is only an active membership while the
+		// corresponding team_members row exists. This keeps the history accurate
+		// after a membership is removed directly during an administrative reset.
+		if status == "accepted" && isTeamMember == 0 {
+			status = "removed"
 		}
 		invitations = append(invitations, map[string]any{
 			"id": rid, "user_id": uid, "name": name, "email": email, "status": status, "updated": updated,

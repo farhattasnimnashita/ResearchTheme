@@ -26,6 +26,7 @@ type Project struct {
 	ProposalStarted   bool   `json:"proposal_started"`
 	SupervisionStatus string `json:"supervision_status"`
 	TeamMembers       string `json:"team_members"`
+	TeamSize          int    `json:"team_size"`
 }
 
 func (a *App) teachers(w http.ResponseWriter, r *http.Request) {
@@ -163,6 +164,7 @@ func (a *App) listProjects(w http.ResponseWriter, r *http.Request) {
 			}
 			memberRows.Close()
 			out[i].TeamMembers = strings.Join(names, ", ")
+			out[i].TeamSize = len(names)
 		}
 	}
 	reply(w, 200, out)

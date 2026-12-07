@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCapacityApprovalAndPlacement(t *testing.T) {
@@ -224,5 +225,52 @@ func TestStudentCanHaveIndependentAcceptedSupervisorsAcrossProjects(t *testing.T
 		if project.ID == secondProject && !strings.Contains(project.TeamMembers, "Second project member") {
 			t.Fatalf("second project's team members missing or mixed: %+v", project)
 		}
+	}
+}
+
+func TestSupervisionDecisionClearsRequestNotifications(t *testing.T) {
+	for _, decision := range []string{"accepted", "declined"} {
+		t.Run(decision, func(t *testing.T) {
+			a, owner, teacher, _, projectID := workspaceFixture(t)
+			var teacherID, ownerID int64
+			if err := a.db.QueryRow(`SELECT teacher_id,student_id FROM projects WHERE id=?`, projectID).Scan(&teacherID, &ownerID); err != nil {
+				t.Fatal(err)
+			}
+			for _, userID := range []int64{teacherID, ownerID} {
+				if _, err := a.db.Exec(`INSERT INTO workspace_notifications(user_id,project_id,kind,message,created_at) VALUES(?,?,'request','Pending supervision request',?)`, userID, projectID, time.Now().Unix()); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			payload := map[string]string{"status": decision}
+			if decision == "declined" {
+				payload["feedback"] = "The request does not fit my current supervision area."
+			}
+			expect(t, call(t, a, http.MethodPost, "/api/projects/"+itoa(projectID)+"/supervision-review", payload, teacher), http.StatusOK)
+
+			var remaining int
+			if err := a.db.QueryRow(`SELECT COUNT(*) FROM workspace_notifications WHERE project_id=? AND kind='request'`, projectID).Scan(&remaining); err != nil || remaining != 0 {
+				t.Fatalf("resolved request notifications remain: %d (%v)", remaining, err)
+			}
+
+			// Also ensure stale request reminders from older data are hidden by the API.
+			if _, err := a.db.Exec(`INSERT INTO workspace_notifications(user_id,project_id,kind,message,created_at) VALUES(?,?,'request','Stale pending reminder',?)`, teacherID, projectID, time.Now().Unix()); err != nil {
+				t.Fatal(err)
+			}
+			w := call(t, a, http.MethodGet, "/api/notifications", nil, teacher)
+			expect(t, w, http.StatusOK)
+			if strings.Contains(w.Body.String(), "Stale pending reminder") || strings.Contains(w.Body.String(), "Pending supervision request") {
+				t.Fatalf("resolved request notification was returned: %s", w.Body.String())
+			}
+
+			if _, err := a.db.Exec(`INSERT INTO workspace_notifications(user_id,project_id,kind,message,created_at) VALUES(?,?,'request','Stale student reminder',?)`, ownerID, projectID, time.Now().Unix()); err != nil {
+				t.Fatal(err)
+			}
+			w = call(t, a, http.MethodGet, "/api/notifications", nil, owner)
+			expect(t, w, http.StatusOK)
+			if strings.Contains(w.Body.String(), "Stale student reminder") {
+				t.Fatalf("resolved request notification was returned to student: %s", w.Body.String())
+			}
+		})
 	}
 }

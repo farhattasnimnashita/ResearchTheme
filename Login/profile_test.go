@@ -137,3 +137,35 @@ func TestSMTPResendMessageDoesNotMentionConsole(t *testing.T) {
 		t.Fatal("SMTP still displayed console instructions")
 	}
 }
+
+func TestStudentSkillsAndInterestsUseOneProfileEditor(t *testing.T) {
+	a, owner, _, _, _ := workspaceFixture(t)
+	if _, err := a.db.Exec(`INSERT INTO researcher_profiles(user_id,interests,expertise) VALUES((SELECT id FROM users WHERE email='owner@example.com'),?,?)`, "AI, Robotics", "Go, Python"); err != nil {
+		t.Fatal(err)
+	}
+
+	w := call(t, a, http.MethodGet, "/api/student-academic-profile", nil, owner)
+	expect(t, w, http.StatusOK)
+	var profile struct {
+		Skills    []string `json:"skills"`
+		Interests string   `json:"interests"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &profile); err != nil {
+		t.Fatal(err)
+	}
+	if len(profile.Skills) != 2 || profile.Skills[0] != "Go" || profile.Skills[1] != "Python" || profile.Interests != "AI, Robotics" {
+		t.Fatalf("legacy profile values were not prefilled: %+v", profile)
+	}
+
+	w = call(t, a, http.MethodPut, "/api/student-academic-profile", map[string]any{
+		"records": []any{}, "skills": []string{"Rust", "Data Analysis"}, "interests": "Robotics and NLP",
+	}, owner)
+	expect(t, w, http.StatusOK)
+	var searchableSkills, searchableInterests string
+	if err := a.db.QueryRow(`SELECT expertise,interests FROM researcher_profiles WHERE user_id=(SELECT id FROM users WHERE email='owner@example.com')`).Scan(&searchableSkills, &searchableInterests); err != nil {
+		t.Fatal(err)
+	}
+	if searchableSkills != "Rust, Data Analysis" || searchableInterests != "Robotics and NLP" {
+		t.Fatalf("single editor did not sync searchable profile: skills=%q interests=%q", searchableSkills, searchableInterests)
+	}
+}

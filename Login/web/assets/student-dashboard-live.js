@@ -27,9 +27,8 @@
     const notices = (Array.isArray(notifications) ? notifications : []).slice().sort((a,b) => Number(b.created_at)-Number(a.created_at));
     const project = projectsList.find(p => p.status === 'approved' || p.supervision_status === 'accepted') || projectsList[0] || null;
 
-    const teamSummary = $('dashboard-team-summary');
-    if (teamSummary) teamSummary.textContent = projectsList.length ? `${projectsList.length} research project${projectsList.length===1?'':'s'}` : 'No team yet';
-
+    // The active-team cards own the MY TEAM summary count. Do not overwrite
+    // that value with all proposals/projects (which includes drafts).
     const proposal = project ? (project.status === 'approved' ? 'Approved' : project.status === 'submitted' ? 'Pending review' : project.status === 'changes_requested' ? 'Changes requested' : project.status === 'rejected' ? 'Rejected' : project.proposal_started ? 'Draft in progress' : 'Not submitted') : 'Not submitted';
     if ($('dashboard-proposal-summary')) $('dashboard-proposal-summary').textContent = proposal;
 

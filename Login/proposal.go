@@ -613,6 +613,14 @@ func (a *App) reviewSupervisionRequest(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "This supervision request is no longer pending.")
 		return
 	}
+	// Remove pending supervision-request notifications and reminder rows for
+	// every recipient. The decision notification below replaces them with the
+	// final outcome, so accepted/declined requests no longer remain actionable.
+	if _, err = tx.Exec(`DELETE FROM workspace_notifications
+        WHERE project_id=? AND (kind='request' OR (target_type='proposal' AND target_id=?))`, id, id); err != nil {
+		fail(w, 500, "Could not clear the resolved request notifications.")
+		return
+	}
 	if err = tx.Commit(); err != nil {
 		fail(w, 500, "Could not finish the supervision decision.")
 		return

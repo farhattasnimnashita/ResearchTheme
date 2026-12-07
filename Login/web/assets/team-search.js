@@ -144,21 +144,8 @@
   }
 
   function updateDashboardTeam(members, project) {
-    const summary = document.getElementById("dashboard-team-summary");
     const dashboardMembers = document.getElementById("dashboard-team-members");
     const dashboardTopic = document.getElementById("dashboard-team-topic");
-
-    const ownerID = Number(project?.student_id || 0);
-
-    const hasConfirmedMembers = members.some(
-      member => Number(member.id) !== ownerID
-    );
-
-    if (summary) {
-      summary.innerHTML = hasConfirmedMembers
-        ? 'Team joined <span class="team-done-pill" aria-label="Team membership completed">✓ Done</span>'
-        : "No team yet";
-    }
 
     if (dashboardMembers) {
       dashboardMembers.textContent = members.length

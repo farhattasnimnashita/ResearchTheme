@@ -199,6 +199,15 @@ func TestOptInTeamMembershipAndProtectedFiles(t *testing.T) {
 		t.Fatal("invitation missing")
 	}
 	expect(t, call(t, a, "POST", "/api/invitations", map[string]any{"id": invites[0].ID, "accept": true}, mate), 200)
+	w = call(t, a, "GET", "/api/invitations", nil, mate)
+	expect(t, w, 200)
+	var pendingInvites []struct{ ID int64 }
+	if err := json.Unmarshal(w.Body.Bytes(), &pendingInvites); err != nil {
+		t.Fatal("invalid invitation response:", err)
+	}
+	if len(pendingInvites) != 0 {
+		t.Fatalf("processed invitation remained in notifications: %+v", pendingInvites)
+	}
 	expect(t, call(t, a, "GET", path+"/members", nil, mate), 200)
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)

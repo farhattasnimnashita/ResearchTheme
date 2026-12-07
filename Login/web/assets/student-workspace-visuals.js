@@ -71,7 +71,7 @@
       const slider = canEdit ? `<label class="rb-progress-control"><span class="rb-progress-control-title">Update progress</span><span class="rb-progress-input-row"><input type="range" min="0" max="100" step="5" value="${p}" data-ms-progress="${r.id}" aria-label="Progress for ${esc(r.title)}"><output data-ms-progress-label="${r.id}">${p}%</output></span></label>` : '';
       const submit = canEdit ? `<button type="button" class="rb-outline-link rb-submit-review" data-ms-open="${r.id}" aria-expanded="${open === r.id}">${r.review_status === 'revision_requested' ? 'Update & resubmit' : 'Submit for review'}</button>` : '';
       const projectFiles = filesByProject[r.project_id] || (Number(r.project_id) === projectID ? files : []);
-      const form = open === r.id && canEdit ? `<form class="rb-meeting-form rb-milestone-submit-form" data-ms-submit="${r.id}"><label>Short submission note<textarea name="note" rows="3" maxlength="2000" placeholder="Summarize the work completed…"></textarea></label>${projectFiles.length ? `<fieldset><legend>Attach evidence from this project's Files & Feedback</legend>${projectFiles.map(f => `<label><input type="checkbox" name="evidence" value="${esc(f.link)}"> ${esc(f.name)}</label>`).join('')}</fieldset>` : '<p class="rb-form-message">Upload work in Files & Feedback first, then attach it here.</p>'}<label>Additional evidence link (optional)<input name="link" type="url" placeholder="https://…"></label><div class="rb-submit-form-actions"><button class="rb-primary-button" type="submit">Send for review <span aria-hidden="true">→</span></button><button class="rb-outline-link" type="button" data-ms-cancel="${r.id}">Cancel</button></div></form>` : '';
+      const form = open === r.id && canEdit ? `<form class="rb-meeting-form rb-milestone-submit-form" data-ms-submit="${r.id}" data-ms-project="${r.project_id}"><label>Short submission note<textarea name="note" rows="3" maxlength="2000" placeholder="Summarize the work completed…"></textarea></label><label>Upload a file directly (PDF, DOCX, ZIP, CSV, code, image · max 8 MB)<input name="file" type="file" accept=".pdf,.docx,.ppt,.pptx,.xlsx,.zip,.txt,.md,.csv,.png,.jpg,.jpeg,.go,.py,.cpp,.c,.js,.html"></label>${projectFiles.length ? `<fieldset><legend>Or attach existing team files</legend>${projectFiles.map(f => `<label><input type="checkbox" name="evidence" value="${esc(f.link)}"> ${esc(f.name)}</label>`).join('')}</fieldset>` : ''}<label>Additional evidence link (optional)<input name="link" type="url" placeholder="https://…"></label><p class="rb-form-message">The milestone is shared with every confirmed teammate. Your submission and review status are tracked separately for each student.</p><div class="rb-submit-form-actions"><button class="rb-primary-button" type="submit">Submit for review <span aria-hidden="true">→</span></button><button class="rb-outline-link" type="button" data-ms-cancel="${r.id}">Cancel</button></div></form>` : '';
       const history = (r.submissions || []).length ? `<details class="rb-milestone-history"><summary>Submission history (${r.submissions.length})</summary><ol>${r.submissions.slice().reverse().map((sub, i) => `<li><strong>Submission ${r.submissions.length-i}</strong><span>${esc(dateLabel(sub.submitted_at))}</span>${sub.note ? `<p>${esc(sub.note)}</p>` : ''}${(sub.evidence || []).map(link => `<p><a href="${esc(link)}" ${link.startsWith('/api/files/') ? '' : 'target="_blank" rel="noopener noreferrer"'}>Open evidence ↗</a></p>`).join('')}<small>${sub.decision === 'pending' ? 'Pending teacher review' : `${esc(statusLabel(sub.decision))}${sub.reviewed_by ? ` · ${esc(sub.reviewed_by)}` : ''}${sub.reviewed_at ? ` · ${esc(dateLabel(sub.reviewed_at))}` : ''}`}</small>${sub.reason ? `<p class="rb-form-message"><strong>Correction reason:</strong> ${esc(sub.reason)}</p>` : ''}</li>`).join('')}</ol></details>` : '';
       return `${groupHead}<article class="rb-milestone-card rb-managed-milestone-card" data-milestone-card="${r.id}">${marker}<div class="rb-milestone-main"><div class="rb-milestone-title-row"><h4>${esc(r.title)}</h4><span class="rb-milestone-deadline ${deadlineClass}">${esc(deadline)}</span></div><p>${esc(r.body || 'No additional description provided.')}</p><div class="rb-milestone-meta">${meta}</div><div class="rb-milestone-statuses"><div class="rb-milestone-status-item"><small>Student Work</small><strong>${esc(workLabel)}</strong></div><div class="rb-milestone-status-item"><small>Teacher Review</small><strong>${esc(reviewLabel)}</strong></div></div>${reason}<div class="rb-milestone-progress"><progress max="100" value="${p}" aria-label="${p}% complete"></progress><strong>${p}%</strong></div><div class="rb-milestone-actions">${slider}${submit}</div>${form}${history}</div></article>`;
     }).join('');
@@ -236,7 +236,29 @@
       const evidence = data.getAll('evidence');
       const link = String(data.get('link') || '').trim();
       if (link) evidence.push(link);
-      try { await post(`/api/milestones/${f.dataset.msSubmit}/submit`, {note:String(data.get('note') || '').trim(), evidence}); open = 0; await loadWorkspace(); } catch (error) { alert(error.message); }
+      const file = data.get('file');
+      const submitButton = f.querySelector('button[type="submit"]');
+      if (submitButton) submitButton.disabled = true;
+      try {
+        if (file instanceof File && file.size > 0) {
+          const projectID = Number(f.dataset.msProject || 0);
+          if (!projectID) throw new Error('Could not identify the research team for this file.');
+          const upload = new FormData();
+          upload.append('file', file);
+          upload.append('silent', '1');
+          const response = await fetch(`/api/workspace/${projectID}/files`, {method:'POST', credentials:'same-origin', headers:{'X-Requested-With':'ResearchBridge'}, body:upload});
+          let uploaded;
+          try { uploaded = await response.json(); } catch { throw new Error('The file upload service returned an invalid response.'); }
+          if (!response.ok) throw new Error(uploaded.error || 'Could not upload the milestone file.');
+          evidence.push(uploaded.link);
+        }
+        await post(`/api/milestones/${f.dataset.msSubmit}/submit`, {note:String(data.get('note') || '').trim(), evidence});
+        open = 0;
+        await loadWorkspace();
+      } catch (error) {
+        alert(error.message);
+        if (submitButton) submitButton.disabled = false;
+      }
     });
   }
   const calendarHost = $('#student-meeting-calendar');
