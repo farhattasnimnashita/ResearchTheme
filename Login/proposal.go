@@ -375,11 +375,13 @@ func (a *App) submitDetailedProjectProposal(
 	}
 
 	// Existing notification workflow-তেই supervisor-কে জানানো হবে।
-	a.notifyProject(
+	a.notifyProjectTarget(
 		id,
 		u.ID,
-		"request",
+		"submission",
 		"A research proposal is ready for your review.",
+		"proposal",
+		id,
 	)
 
 	reply(w, 200, map[string]any{
@@ -635,5 +637,5 @@ func (a *App) reviewSupervisionRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) notifyProjectTeam(projectID, actorID int64, kind, message string) {
-	_, _ = a.db.Exec(`INSERT INTO workspace_notifications(user_id,project_id,kind,message,created_at) SELECT DISTINCT member_id,?,?,?,? FROM (SELECT student_id AS member_id FROM projects WHERE id=? UNION SELECT user_id AS member_id FROM team_members WHERE project_id=?) members`, projectID, kind, message, time.Now().Unix(), projectID, projectID)
+	_, _ = a.db.Exec(`INSERT INTO workspace_notifications(user_id,project_id,kind,message,created_at,target_type,target_id) SELECT DISTINCT member_id,?,?,?,?,?,? FROM (SELECT student_id AS member_id FROM projects WHERE id=? UNION SELECT user_id AS member_id FROM team_members WHERE project_id=?) members`, projectID, kind, message, time.Now().Unix(), "proposal", projectID, projectID, projectID)
 }

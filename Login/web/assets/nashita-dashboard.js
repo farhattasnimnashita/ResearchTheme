@@ -14,6 +14,7 @@
             "final-submission": "Final Submission",
             files: "Files & Feedback",
             meetings: "Meetings",
+            calendar: "Research Calendar",
             "research-search": "Advanced Research Portal",
             "literature-review": "Literature Review Matrix",
             "research-ethics": "Research Ethics & Approval",
@@ -34,7 +35,7 @@
         };
 
         function showPage() {
-            let selected = location.hash.slice(1) || "dashboard";
+            let selected = (location.hash.slice(1).split("/")[0] || "dashboard");
 
             if (!Object.prototype.hasOwnProperty.call(titles, selected)) {
                 selected = "dashboard";
@@ -520,7 +521,13 @@ if (studentLogoutButton) {
     }
 
     function studentNotificationLink(notification) {
+        if (notification?.route) return String(notification.route);
         const kind = String(notification?.kind || "");
+        if (kind === "meeting") return notification?.target_id ? `#meetings/${Number(notification.target_id)}` : "#meetings";
+        if (kind === "milestone") return notification?.target_id ? `#milestones/${Number(notification.target_id)}` : "#milestones";
+        if (kind === "submission" || kind === "proposal") return "#proposal";
+        if (kind === "final_submission") return "#final-submission";
+        if (kind === "file" || kind === "workspace_file") return "#files";
         if (kind === "ethics_review") return "#research-ethics";
         if (kind === "dataset-registry") return "#dataset-registry";
         if (kind === "research-budget") return "#research-budget";
@@ -576,15 +583,16 @@ if (studentLogoutButton) {
                 `).join("") || "<p>No pending invitations.</p>"}
 
                 <h4>Recent Activity</h4>
+                ${unread ? '<button type="button" class="button secondary notification-mark-all" data-mark-all-notifications>Mark all as read</button>' : ''}
 
                 ${updates.map(n => {
                     const href = studentNotificationLink(n);
                     return `
-                    <${href ? "a" : "div"} class="bell-item${href ? " bell-notification-link" : ""}" ${href ? `href="${href}"` : ""}>
+                    <a class="bell-item bell-notification-link${n.read_at ? '' : ' unread'}" href="${escapeHTML(href)}" data-notification-id="${Number(n.id)}">
                         <p>${escapeHTML(n.message)}</p>
                         <small>${new Date(n.created_at * 1000).toLocaleString()}</small>
-                        ${href ? '<span class="mini">Open related research tool →</span>' : ""}
-                    </${href ? "a" : "div"}>`;
+                        <span class="mini">Open related feature →</span>
+                    </a>`;
                 }).join("") || "<p>No recent activity.</p>"}
             `;
 
@@ -603,17 +611,27 @@ if (studentLogoutButton) {
 
         if (!panel.hidden) {
             await loadNotifications();
-
-            try {
-                await api("/api/notifications", {});
-                await loadNotifications();
-            } catch (error) {
-                message.textContent = error.message;
-            }
         }
     });
 
     list.addEventListener("click", async event => {
+        const noticeLink = event.target.closest("a[data-notification-id]");
+        if (noticeLink) {
+            event.preventDefault();
+            try { await api(`/api/notifications/${Number(noticeLink.dataset.notificationId)}/read`, {}); }
+            catch (error) { message.textContent = error.message; }
+            const href = noticeLink.getAttribute('href') || '#dashboard';
+            if (location.hash === href) window.dispatchEvent(new Event('hashchange')); else location.hash = href;
+            await loadNotifications();
+            return;
+        }
+        const markAll = event.target.closest("button[data-mark-all-notifications]");
+        if (markAll) {
+            markAll.disabled = true;
+            try { await api("/api/notifications", {}); await loadNotifications(); }
+            catch (error) { message.textContent = error.message; markAll.disabled = false; }
+            return;
+        }
         const button = event.target.closest("button[data-invite-id]");
         if (!button) return;
 

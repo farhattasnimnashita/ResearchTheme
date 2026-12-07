@@ -85,6 +85,17 @@ func migrateMilestonesMeetings(db *Database) error {
 			created_at BIGINT NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_meeting_items_record ON meeting_items(record_id, id)`,
+		`CREATE TABLE IF NOT EXISTS meeting_user_notes (
+            id ` + idType + `,
+            record_id BIGINT NOT NULL REFERENCES workspace_records(id) ON DELETE CASCADE,
+            author_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            visibility TEXT NOT NULL DEFAULT 'private',
+            note TEXT NOT NULL DEFAULT '',
+            created_at BIGINT NOT NULL,
+            updated_at BIGINT NOT NULL,
+            UNIQUE(record_id,author_id,visibility)
+        )`,
+		`CREATE INDEX IF NOT EXISTS idx_meeting_user_notes_record ON meeting_user_notes(record_id,visibility,updated_at)`,
 	}
 	for _, q := range queries {
 		if _, err := db.Exec(q); err != nil {
@@ -92,8 +103,16 @@ func migrateMilestonesMeetings(db *Database) error {
 		}
 	}
 	if db.postgres {
-		_, err := db.Exec("ALTER TABLE milestone_state ADD COLUMN IF NOT EXISTS custom_stage_name TEXT NOT NULL DEFAULT ''")
-		return err
+		if _, err := db.Exec("ALTER TABLE milestone_state ADD COLUMN IF NOT EXISTS custom_stage_name TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
+		if _, err := db.Exec("ALTER TABLE workspace_notifications ADD COLUMN IF NOT EXISTS target_type TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
+		if _, err := db.Exec("ALTER TABLE workspace_notifications ADD COLUMN IF NOT EXISTS target_id BIGINT NOT NULL DEFAULT 0"); err != nil {
+			return err
+		}
+		return nil
 	}
 	rows, err := db.Query("PRAGMA table_info(milestone_state)")
 	if err != nil {
@@ -119,8 +138,46 @@ func migrateMilestonesMeetings(db *Database) error {
 	rows.Close()
 	if !hasCustomStageName {
 		_, err = db.Exec("ALTER TABLE milestone_state ADD COLUMN custom_stage_name TEXT NOT NULL DEFAULT ''")
+		if err != nil {
+			return err
+		}
 	}
-	return err
+	// Store a concrete destination for notifications so clicking one can open
+	// the exact feature and record, while remaining backwards compatible with
+	// notification rows created by earlier versions.
+	for _, column := range []struct{ name, ddl string }{
+		{"target_type", "ALTER TABLE workspace_notifications ADD COLUMN target_type TEXT NOT NULL DEFAULT ''"},
+		{"target_id", "ALTER TABLE workspace_notifications ADD COLUMN target_id INTEGER NOT NULL DEFAULT 0"},
+	} {
+		rows, e := db.Query("PRAGMA table_info(workspace_notifications)")
+		if e != nil {
+			return e
+		}
+		found := false
+		for rows.Next() {
+			var cid, notNull, primaryKey int
+			var name, columnType string
+			var defaultValue sql.NullString
+			if e = rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); e != nil {
+				rows.Close()
+				return e
+			}
+			if name == column.name {
+				found = true
+			}
+		}
+		if e = rows.Err(); e != nil {
+			rows.Close()
+			return e
+		}
+		rows.Close()
+		if !found {
+			if _, e = db.Exec(column.ddl); e != nil {
+				return e
+			}
+		}
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------- shared helpers
@@ -495,7 +552,7 @@ func (a *App) createMilestone(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "Could not save milestone.")
 		return
 	}
-	a.notifyProject(in.ProjectID, u.ID, "milestone", "New milestone: "+in.Title)
+	a.notifyProjectTarget(in.ProjectID, u.ID, "milestone", "New milestone: "+in.Title, "milestone", id)
 	reply(w, 201, map[string]any{"id": id, "message": "Milestone added."})
 }
 
@@ -761,7 +818,7 @@ func (a *App) submitMilestone(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "Could not submit milestone.")
 		return
 	}
-	a.notifyProject(rec.ProjectID, u.ID, "milestone", "Submitted for review: "+rec.Title)
+	a.notifyProjectTarget(rec.ProjectID, u.ID, "milestone", "Submitted for review: "+rec.Title, "milestone", rec.ID)
 	reply(w, 200, map[string]any{"message": "Submitted. Your supervisor will review it.", "review_status": reviewPending})
 }
 
@@ -838,7 +895,7 @@ func (a *App) reviewMilestone(w http.ResponseWriter, r *http.Request) {
 	if in.Decision == "revision" {
 		message += " — " + in.Reason
 	}
-	a.notifyProject(rec.ProjectID, u.ID, "milestone", message)
+	a.notifyProjectTarget(rec.ProjectID, u.ID, "milestone", message, "milestone", rec.ID)
 	reply(w, 200, map[string]any{"message": label + ".", "review_status": newReview, "work_status": work})
 }
 
@@ -868,6 +925,10 @@ type meetingView struct {
 	Notes           string        `json:"notes"`
 	NotesBy         string        `json:"notes_by"`
 	NotesAt         int64         `json:"notes_at"`
+	PersonalNotes   string        `json:"personal_notes"`
+	SharedNotes     string        `json:"shared_notes"`
+	SharedNotesBy   string        `json:"shared_notes_by"`
+	SharedNotesAt   int64         `json:"shared_notes_at"`
 	Participants    []string      `json:"participants"`
 	Items           []meetingItem `json:"items"`
 	NeedsClosure    bool          `json:"needs_closure"`
@@ -911,7 +972,8 @@ func (a *App) meetings(w http.ResponseWriter, r *http.Request) {
 	if len(projects) > 0 {
 		args := projectIDsArgs(projects)
 		people := a.participantsByProject(projects)
-		rows, err := a.db.Query("SELECT "+recordColumns+",COALESCE(d.duration_min,60),COALESCE(d.alt_at,0),COALESCE(d.alt_note,''),COALESCE(d.reason,''),COALESCE(d.rescheduled_from,0),COALESCE(d.notes,''),COALESCE(nb.name,''),COALESCE(d.notes_at,0) FROM workspace_records r JOIN users u ON u.id=r.author_id LEFT JOIN meeting_details d ON d.record_id=r.id LEFT JOIN users nb ON nb.id=d.notes_by WHERE r.kind='meeting' AND r.project_id IN ("+placeholders(len(args))+") ORDER BY r.due_at DESC, r.id DESC", args...)
+		noteArgs := append([]any{u.ID}, args...)
+		rows, err := a.db.Query("SELECT "+recordColumns+",COALESCE(d.duration_min,60),COALESCE(d.alt_at,0),COALESCE(d.alt_note,''),COALESCE(d.reason,''),COALESCE(d.rescheduled_from,0),COALESCE(d.notes,''),COALESCE(nb.name,''),COALESCE(d.notes_at,0),COALESCE(pn.note,''),COALESCE(sn.note,COALESCE(d.notes,'')),COALESCE(su.name,COALESCE(nb.name,'')),COALESCE(sn.updated_at,COALESCE(d.notes_at,0)) FROM workspace_records r JOIN users u ON u.id=r.author_id LEFT JOIN meeting_details d ON d.record_id=r.id LEFT JOIN users nb ON nb.id=d.notes_by LEFT JOIN meeting_user_notes pn ON pn.record_id=r.id AND pn.author_id=? AND pn.visibility='private' LEFT JOIN meeting_user_notes sn ON sn.record_id=r.id AND sn.visibility='shared' LEFT JOIN users su ON su.id=sn.author_id WHERE r.kind='meeting' AND r.project_id IN ("+placeholders(len(args))+") ORDER BY r.due_at DESC, r.id DESC", noteArgs...)
 		if err != nil {
 			fail(w, 500, "Could not load meetings.")
 			return
@@ -919,7 +981,7 @@ func (a *App) meetings(w http.ResponseWriter, r *http.Request) {
 		defer rows.Close()
 		for rows.Next() {
 			var v meetingView
-			if rows.Scan(&v.ID, &v.ProjectID, &v.AuthorID, &v.Author, &v.Kind, &v.Title, &v.Body, &v.Link, &v.Status, &v.Feedback, &v.DueAt, &v.Progress, &v.Score, &v.Criteria, &v.AssigneeID, &v.ParentID, &v.UpdatedAt, &v.DurationMin, &v.AltAt, &v.AltNote, &v.Reason, &v.RescheduledFrom, &v.Notes, &v.NotesBy, &v.NotesAt) != nil {
+			if rows.Scan(&v.ID, &v.ProjectID, &v.AuthorID, &v.Author, &v.Kind, &v.Title, &v.Body, &v.Link, &v.Status, &v.Feedback, &v.DueAt, &v.Progress, &v.Score, &v.Criteria, &v.AssigneeID, &v.ParentID, &v.UpdatedAt, &v.DurationMin, &v.AltAt, &v.AltNote, &v.Reason, &v.RescheduledFrom, &v.Notes, &v.NotesBy, &v.NotesAt, &v.PersonalNotes, &v.SharedNotes, &v.SharedNotesBy, &v.SharedNotesAt) != nil {
 				fail(w, 500, "Could not read meetings.")
 				return
 			}
@@ -1066,7 +1128,7 @@ func (a *App) createMeeting(w http.ResponseWriter, r *http.Request) {
 	if status == "scheduled" {
 		label = "Meeting scheduled"
 	}
-	a.notifyProject(in.ProjectID, u.ID, "meeting", label+": "+in.Title)
+	a.notifyProjectTarget(in.ProjectID, u.ID, "meeting", label+": "+in.Title, "meeting", id)
 	reply(w, 201, map[string]any{"id": id, "status": status, "message": label + "."})
 }
 
@@ -1262,7 +1324,7 @@ func (a *App) respondMeeting(w http.ResponseWriter, r *http.Request) {
 	if in.Reason != "" && in.Action != "complete" {
 		message += " — " + in.Reason
 	}
-	a.notifyProject(m.rec.ProjectID, u.ID, "meeting", message)
+	a.notifyProjectTarget(m.rec.ProjectID, u.ID, "meeting", message, "meeting", m.rec.ID)
 	reply(w, 200, map[string]any{"message": label + ".", "status": m.rec.Status})
 }
 
@@ -1364,12 +1426,13 @@ func (a *App) replyMeeting(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "Could not save meeting.")
 		return
 	}
-	a.notifyProject(m.rec.ProjectID, u.ID, "meeting", label+": "+m.rec.Title)
+	a.notifyProjectTarget(m.rec.ProjectID, u.ID, "meeting", label+": "+m.rec.Title, "meeting", m.rec.ID)
 	reply(w, 200, map[string]any{"message": label + ".", "status": m.rec.Status})
 }
 
 type meetingNotesInput struct {
-	Notes string `json:"notes"`
+	Notes      string `json:"notes"`
+	Visibility string `json:"visibility"`
 }
 
 func (a *App) meetingNotes(w http.ResponseWriter, r *http.Request) {
@@ -1377,8 +1440,26 @@ func (a *App) meetingNotes(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if u.Role != "teacher" {
-		fail(w, 403, "Only the assigned supervisor can write meeting notes.")
+	m, ok := a.meetingContext(w, u, pathInt(r, "id"))
+	if !ok {
+		return
+	}
+	if m.rec.Status != "scheduled" && m.rec.Status != "completed" {
+		fail(w, 409, "Notes can be added to confirmed or completed meetings.")
+		return
+	}
+	if r.Method == http.MethodGet {
+		var personal, shared, sharedBy string
+		var personalAt, sharedAt int64
+		_ = a.db.QueryRow("SELECT note,updated_at FROM meeting_user_notes WHERE record_id=? AND author_id=? AND visibility='private'", m.rec.ID, u.ID).Scan(&personal, &personalAt)
+		e := a.db.QueryRow("SELECT n.note,n.updated_at,COALESCE(u.name,'') FROM meeting_user_notes n LEFT JOIN users u ON u.id=n.author_id WHERE n.record_id=? AND n.visibility='shared' ORDER BY n.updated_at DESC LIMIT 1", m.rec.ID).Scan(&shared, &sharedAt, &sharedBy)
+		if e != nil {
+			// Older meeting notes were stored on meeting_details and remain
+			// visible as shared notes until the supervisor replaces them.
+			shared, sharedBy, sharedAt = "", "", 0
+			_ = a.db.QueryRow("SELECT notes,notes_at,COALESCE(u.name,'') FROM meeting_details d LEFT JOIN users u ON u.id=d.notes_by WHERE d.record_id=?", m.rec.ID).Scan(&shared, &sharedAt, &sharedBy)
+		}
+		reply(w, http.StatusOK, map[string]any{"meeting_id": m.rec.ID, "personal_note": personal, "personal_updated_at": personalAt, "shared_note": shared, "shared_by": sharedBy, "shared_updated_at": sharedAt})
 		return
 	}
 	var in meetingNotesInput
@@ -1390,22 +1471,33 @@ func (a *App) meetingNotes(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "Notes are limited to 10,000 characters.")
 		return
 	}
-	m, ok := a.meetingContext(w, u, pathInt(r, "id"))
-	if !ok {
+	if in.Visibility == "" {
+		if u.Role == "teacher" {
+			in.Visibility = "shared"
+		} else {
+			in.Visibility = "private"
+		}
+	}
+	if in.Visibility != "private" && in.Visibility != "shared" {
+		fail(w, 400, "Choose private or shared notes.")
 		return
 	}
-	if m.rec.Status != "scheduled" && m.rec.Status != "completed" {
-		fail(w, 409, "Notes can be added to confirmed or completed meetings.")
+	if in.Visibility == "shared" && u.Role != "teacher" {
+		fail(w, 403, "Only the assigned supervisor can publish shared meeting notes.")
 		return
 	}
-	_, err := a.db.Exec(`INSERT INTO meeting_details(record_id,duration_min,notes,notes_by,notes_at) VALUES(?,?,?,?,?)
-		ON CONFLICT(record_id) DO UPDATE SET notes=excluded.notes,notes_by=excluded.notes_by,notes_at=excluded.notes_at`, m.rec.ID, m.duration, in.Notes, u.ID, time.Now().Unix())
+	now := time.Now().Unix()
+	_, err := a.db.Exec(`INSERT INTO meeting_user_notes(record_id,author_id,visibility,note,created_at,updated_at)
+        VALUES(?,?,?,?,?,?) ON CONFLICT(record_id,author_id,visibility) DO UPDATE SET note=excluded.note,updated_at=excluded.updated_at`,
+		m.rec.ID, u.ID, in.Visibility, in.Notes, now, now)
 	if err != nil {
-		fail(w, 500, "Could not save notes.")
+		fail(w, 500, "Could not save meeting notes.")
 		return
 	}
-	a.notifyProject(m.rec.ProjectID, u.ID, "meeting", "Meeting notes updated: "+m.rec.Title)
-	reply(w, 200, map[string]any{"message": "Notes saved."})
+	if in.Visibility == "shared" {
+		a.notifyProjectTarget(m.rec.ProjectID, u.ID, "meeting", "Supervisor shared meeting notes: "+m.rec.Title, "meeting", m.rec.ID)
+	}
+	reply(w, http.StatusOK, map[string]any{"message": "Notes saved.", "visibility": in.Visibility, "updated_at": now})
 }
 
 type meetingItemInput struct {
@@ -1465,7 +1557,7 @@ func (a *App) addMeetingItem(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "Could not save item.")
 		return
 	}
-	a.notifyProject(m.rec.ProjectID, u.ID, "meeting", strings.ToUpper(in.Kind[:1])+in.Kind[1:]+" recorded: "+m.rec.Title)
+	a.notifyProjectTarget(m.rec.ProjectID, u.ID, "meeting", strings.ToUpper(in.Kind[:1])+in.Kind[1:]+" recorded: "+m.rec.Title, "meeting", m.rec.ID)
 	reply(w, 201, map[string]any{"id": id, "message": "Saved."})
 }
 
@@ -1543,6 +1635,7 @@ func (a *App) registerMilestoneMeetingRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/meetings", a.createMeeting)
 	m.HandleFunc("POST /api/meetings/{id}/respond", a.respondMeeting)
 	m.HandleFunc("POST /api/meetings/{id}/reply", a.replyMeeting)
+	m.HandleFunc("GET /api/meetings/{id}/notes", a.meetingNotes)
 	m.HandleFunc("POST /api/meetings/{id}/notes", a.meetingNotes)
 	m.HandleFunc("POST /api/meetings/{id}/items", a.addMeetingItem)
 	m.HandleFunc("POST /api/meeting-items/{id}", a.toggleMeetingItem)

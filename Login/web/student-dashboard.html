@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/assets/ethics.css">
 <link rel="stylesheet" href="/assets/advanced-research.css?v=20261127-portal">
 <link rel="stylesheet"
-      href="/assets/student-theme.css?v=1">
+      href="/assets/student-theme.css?v=3">
 </head>
 
 <body>
@@ -40,6 +40,7 @@
             <a href="#milestones">Milestones</a>
             <a href="#final-submission">Final Submission</a>
             <a href="#meetings">Meetings</a>
+            <a href="#calendar">Calendar</a>
             <p class="menu-title">RESEARCH TOOLS</p>
 
 <a href="#research-search">Advanced Research Portal</a>
@@ -132,20 +133,21 @@
 
                 <article class="card">
                     <p class="label">PROPOSAL</p>
-                    <h3>Not submitted</h3>
+                    <h3 id="dashboard-proposal-summary">Not submitted</h3>
                     <a href="#proposal" class="text-link">Start planning →</a>
                 </article>
 
                 <article class="card">
                     <p class="label">PROGRESS</p>
-                    <h3>Not started</h3>
-                    <p class="small">No approved milestones yet</p>
+                    <h3 id="dashboard-progress-summary">Not started</h3>
+                    <p class="small" id="dashboard-progress-detail">No approved milestones yet</p>
+                    <a href="#milestones" class="text-link">View milestones →</a>
                 </article>
 
                 <article class="card">
                     <p class="label">NEXT DEADLINE</p>
-                    <h3>Not scheduled</h3>
-                    <p class="small">No upcoming deadline</p>
+                    <h3 id="dashboard-next-deadline-summary">Not scheduled</h3>
+                    <p class="small" id="dashboard-next-deadline-detail">No upcoming deadline</p>
                 </article>
             </div>
 
@@ -154,7 +156,7 @@
                     <article class="card">
                         <h2>Current Project</h2>
 
-                        <div class="empty">
+                        <div class="empty" id="dashboard-current-project">
                             <div class="empty-icon" aria-hidden="true">＋</div>
                             <h3>Your project starts here.</h3>
                             <p>
@@ -195,31 +197,25 @@
 
                     <article class="card">
                         <h2>Upcoming Tasks</h2>
-                        <p class="description">
-                            No assigned tasks yet. Your tasks
-                            and deadlines will appear here.
-                        </p>
+                        <div id="dashboard-upcoming-tasks" class="description">No assigned tasks yet. Your tasks and deadlines will appear here.</div>
                     </article>
                 </div>
 
                 <div class="column">
                     <article class="card">
                         <h2>Next Meeting</h2>
-                        <div class="empty compact">
+                        <div id="dashboard-next-meeting" class="empty compact">
                             <h3>No meeting scheduled</h3>
                             <p>Your confirmed meetings will appear here.</p>
-                            <a href="#meetings" class="text-link">
-                                View meetings →
-                            </a>
+                            <a href="#meetings" class="text-link">View meetings →</a>
                         </div>
                     </article>
 
                     <article class="card">
                         <h2>Supervisor Feedback</h2>
-                        <p class="description">
-                            No feedback yet. After submitting your work,
-                            you can read your supervisor's comments here.
-                        </p>
+                        <div id="dashboard-supervisor-feedback" class="description">
+                            No feedback yet. After submitting your work, you can read your supervisor's comments here.
+                        </div>
                         <a href="#feedback-resolution" class="text-link">
                             Open feedback tracker →
                         </a>
@@ -227,10 +223,9 @@
 
                     <article class="card">
                         <h2>Recent Activity</h2>
-                        <p class="description">
-                            No activity yet. Team updates and submissions
-                            will appear here.
-                        </p>
+                        <div id="dashboard-recent-activity" class="description">
+                            No activity yet. Team updates and submissions will appear here.
+                        </div>
                     </article>
                 </div>
             </div>
@@ -407,6 +402,10 @@
             </article>
         </section>
         <!-- Notifications -->
+<section id="calendar" class="page" hidden>
+    <div class="rb-workspace-heading"><div><p class="rb-kicker">PROJECT SCHEDULE</p><h2>Research Calendar</h2><p>Confirmed meetings and active project deadlines, loaded from your research workspace.</p></div></div>
+    <div id="student-calendar-events" class="rb-meeting-list" aria-live="polite"><p>Loading calendar…</p></div>
+</section>
 <section id="notifications" class="page" hidden>
     <article class="card">
         <h2>🔔 Team Notifications</h2>
@@ -1279,7 +1278,12 @@
         </form>
     </dialog>
 <div id="research-feature-sections"></div>
-       <script src="/assets/nashita-dashboard.js?v=20261117-academic-request" defer></script>
+       <script src="/assets/nashita-dashboard.js?v=20261207-sync2" defer></script>
+       <script src="/assets/student-calendar.js?v=20261207-calendar1" defer></script>
+       <script src="/assets/student-workspace-visuals.js?v=20261207-sync2" defer></script>
+       <script src="/assets/student-dashboard-live.js?v=20261207-sync2" defer></script>
+       <link rel="stylesheet" href="/assets/student-final-submission.css?v=20261206-finalflow1">
+       <script src="/assets/student-final-submission.js?v=20261206-finalflow1" defer></script>
        <script src="/assets/team-search.js?v=20261117-teamflow" defer></script>
        <script src="/assets/project-ideas.js" defer></script>
        <script src="/assets/proposal.js" defer></script>
@@ -1287,7 +1291,7 @@
        <link rel="stylesheet" href="/assets/student-research-features.css">
        <link rel="stylesheet" href="/assets/project-research-tools.css?v=20261206-review-all">
        <link rel="stylesheet" href="/assets/research-tracking.css?v=20261206-supervisor-reviews">
-<link rel="stylesheet" href="/assets/student-theme.css?v=2">
+<link rel="stylesheet" href="/assets/student-theme.css?v=3">
 <link rel="stylesheet" href="/assets/team-profile-polish.css?v=20261117-burgundy-pink">
 <link rel="stylesheet" href="/assets/dashboard-theme-fixes.css?v=20261207-multi-project1">
 <link rel="stylesheet" href="/assets/student-research-teams-layout.css?v=20261207-layout1">
@@ -1296,5 +1300,9 @@
    <script src="/assets/research-tracking.js?v=20261206-supervisor-reviews" defer></script>
 <script src="/assets/advanced-research.js?v=20261127-portal" defer></script>
 <script src="/assets/academic-profile.js?v=20261117-required" defer></script>
+<link rel="stylesheet" href="/assets/researchbridge-ai.css?v=20261206">
+<link rel="stylesheet" href="/assets/student-milestone-layout.css?v=20261207-layoutfix1">
+<script src="/assets/researchbridge-ai.js?v=20261206" defer></script>
+<script src="/assets/student-theme.js?v=1" defer></script>
 </body>
 </html>

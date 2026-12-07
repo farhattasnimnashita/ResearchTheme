@@ -641,7 +641,7 @@ func (a *App) saveRecord(w http.ResponseWriter, r *http.Request, u User, pid int
 		return
 	}
 	if pid > 0 {
-		a.notifyProject(pid, u.ID, in.Kind, in.Title+" · "+strings.ReplaceAll(in.Status, "_", " "))
+		a.notifyProjectTarget(pid, u.ID, in.Kind, in.Title+" · "+strings.ReplaceAll(in.Status, "_", " "), in.Kind, in.ID)
 	}
 	reply(w, 200, in)
 }
@@ -728,6 +728,12 @@ func (a *App) permissions(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, in)
 }
 func (a *App) notifyProject(pid, actor int64, kind, message string) {
+	a.notifyProjectTarget(pid, actor, kind, message, kind, 0)
+}
+
+// notifyProjectTarget persists the destination alongside the notification.
+// The target is checked again through projectAccess when the user opens it.
+func (a *App) notifyProjectTarget(pid, actor int64, kind, message, targetType string, targetID int64) {
 	column := "notify_submissions"
 	if kind == "meeting" || kind == "note" {
 		column = "notify_meetings"
@@ -735,11 +741,85 @@ func (a *App) notifyProject(pid, actor int64, kind, message string) {
 	if kind == "request" || kind == "extension" || kind == "blocker" {
 		column = "notify_requests"
 	}
-	_, e := a.db.Exec(`INSERT INTO workspace_notifications(user_id,project_id,kind,message,created_at) SELECT u.id,?,?,?,? FROM users u LEFT JOIN researcher_profiles rp ON rp.user_id=u.id WHERE u.id!=? AND (u.id=(SELECT student_id FROM projects WHERE id=?) OR u.id=(SELECT teacher_id FROM projects WHERE id=?) OR u.id IN(SELECT user_id FROM team_members WHERE project_id=?)) AND COALESCE(rp.`+column+`,1)=1`, pid, kind, message, time.Now().Unix(), actor, pid, pid, pid)
-	if e != nil {
+	_, err := a.db.Exec(`INSERT INTO workspace_notifications(user_id,project_id,kind,message,created_at,target_type,target_id)
+        SELECT u.id,?,?,?,?,?,? FROM users u LEFT JOIN researcher_profiles rp ON rp.user_id=u.id
+        WHERE u.id!=? AND (u.id=(SELECT student_id FROM projects WHERE id=?) OR u.id=(SELECT teacher_id FROM projects WHERE id=?) OR u.id IN(SELECT user_id FROM team_members WHERE project_id=?))
+        AND COALESCE(rp.`+column+`,1)=1`, pid, kind, message, time.Now().Unix(), targetType, targetID, actor, pid, pid, pid)
+	if err != nil {
 		return
-	} // Saved work is never rolled back due to an optional notification.
+	} // User work is never rolled back because a notification failed.
 }
+
+func notificationRoute(role, kind, targetType string, targetID, projectID int64) string {
+	typ := targetType
+	if typ == "" {
+		typ = kind
+	}
+	switch typ {
+	case "meeting":
+		if role == "teacher" {
+			return "#tools/meeting/" + strconv.FormatInt(targetID, 10)
+		}
+		return "#meetings/" + strconv.FormatInt(targetID, 10)
+	case "milestone":
+		if role == "teacher" {
+			return "#tools/milestone/" + strconv.FormatInt(targetID, 10)
+		}
+		if targetID > 0 {
+			return "#milestones/" + strconv.FormatInt(targetID, 10)
+		}
+		return "#milestones"
+	case "proposal", "submission":
+		if role == "teacher" {
+			return "#proposals"
+		}
+		return "#proposal"
+	case "task":
+		if role == "teacher" && projectID > 0 {
+			return "#projects/" + strconv.FormatInt(projectID, 10) + "/progress"
+		}
+		if targetID > 0 {
+			return "#milestones/" + strconv.FormatInt(targetID, 10)
+		}
+		return "#milestones"
+	case "final_submission":
+		if role == "teacher" {
+			return "#tools/final_submission/" + strconv.FormatInt(targetID, 10)
+		}
+		return "#final-submission"
+	case "file", "workspace_file":
+		if role == "teacher" && projectID > 0 {
+			return "#projects/" + strconv.FormatInt(projectID, 10) + "/submission"
+		}
+		return "#files"
+	case "feedback", "review", "supervisor_tool_review":
+		if role == "teacher" {
+			return "#review"
+		}
+		return "#feedback-resolution"
+	case "request":
+		if role == "teacher" {
+			return "#requests"
+		}
+		return "#supervisor"
+	case "ethics_review":
+		return "#research-ethics"
+	case "dataset-registry":
+		return "#research-tool-reviews/dataset-registry"
+	case "research-budget":
+		return "#research-tool-reviews/research-budget"
+	case "experiment-reproducibility":
+		return "#research-tool-reviews/experiment-reproducibility"
+	case "feedback-resolution":
+		return "#feedback-resolution"
+	default:
+		if role == "teacher" && projectID > 0 {
+			return "#projects/" + strconv.FormatInt(projectID, 10) + "/team"
+		}
+		return "#dashboard"
+	}
+}
+
 func (a *App) notifications(w http.ResponseWriter, r *http.Request) {
 	u, e := a.user(r)
 	if e != nil {
@@ -755,7 +835,10 @@ func (a *App) notifications(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]bool{"ok": true})
 		return
 	}
-	rows, e := a.db.Query(`SELECT n.id,n.project_id,n.kind,n.message,n.read_at,n.created_at FROM workspace_notifications n JOIN projects p ON p.id=n.project_id WHERE n.user_id=? AND (p.student_id=? OR p.teacher_id=? OR EXISTS(SELECT 1 FROM team_members WHERE project_id=p.id AND user_id=?)) ORDER BY n.id DESC LIMIT 100`, u.ID, u.ID, u.ID, u.ID)
+	rows, e := a.db.Query(`SELECT n.id,n.project_id,n.kind,n.message,n.read_at,n.created_at,COALESCE(n.target_type,''),COALESCE(n.target_id,0)
+        FROM workspace_notifications n JOIN projects p ON p.id=n.project_id
+        WHERE n.user_id=? AND (p.student_id=? OR p.teacher_id=? OR EXISTS(SELECT 1 FROM team_members WHERE project_id=p.id AND user_id=?))
+        ORDER BY n.id DESC LIMIT 100`, u.ID, u.ID, u.ID, u.ID)
 	if e != nil {
 		fail(w, 500, "Could not load notifications.")
 		return
@@ -763,13 +846,13 @@ func (a *App) notifications(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	out := []map[string]any{}
 	for rows.Next() {
-		var id, pid, read, at int64
-		var kind, msg string
-		if rows.Scan(&id, &pid, &kind, &msg, &read, &at) != nil {
+		var id, pid, read, at, targetID int64
+		var kind, msg, targetType string
+		if rows.Scan(&id, &pid, &kind, &msg, &read, &at, &targetType, &targetID) != nil {
 			fail(w, 500, "Could not read notifications.")
 			return
 		}
-		out = append(out, map[string]any{"id": id, "project_id": pid, "kind": kind, "message": msg, "read_at": read, "created_at": at})
+		out = append(out, map[string]any{"id": id, "project_id": pid, "kind": kind, "message": msg, "read_at": read, "created_at": at, "target_type": targetType, "target_id": targetID, "route": notificationRoute(u.Role, kind, targetType, targetID, pid)})
 	}
 	if rows.Err() != nil {
 		fail(w, 500, "Could not read notifications.")
@@ -777,6 +860,28 @@ func (a *App) notifications(w http.ResponseWriter, r *http.Request) {
 	}
 	reply(w, 200, out)
 }
+
+func (a *App) readNotification(w http.ResponseWriter, r *http.Request) {
+	u, ok := a.requireUser(w, r)
+	if !ok {
+		return
+	}
+	id := pathInt(r, "id")
+	result, err := a.db.Exec(`UPDATE workspace_notifications SET read_at=? WHERE id=? AND user_id=? AND EXISTS(
+        SELECT 1 FROM projects p WHERE p.id=workspace_notifications.project_id AND
+        (p.student_id=? OR p.teacher_id=? OR EXISTS(SELECT 1 FROM team_members tm WHERE tm.project_id=p.id AND tm.user_id=?)))`, time.Now().Unix(), id, u.ID, u.ID, u.ID, u.ID)
+	if err != nil {
+		fail(w, 500, "Could not update notification.")
+		return
+	}
+	affected, _ := result.RowsAffected()
+	if affected == 0 {
+		fail(w, 404, "Notification not found.")
+		return
+	}
+	reply(w, 200, map[string]bool{"ok": true})
+}
+
 func (a *App) collaborationProjects(w http.ResponseWriter, r *http.Request) {
 	u, e := a.user(r)
 	if e != nil {

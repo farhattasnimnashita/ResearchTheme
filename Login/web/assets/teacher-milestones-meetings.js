@@ -287,8 +287,8 @@
     const moved = m.rescheduled_from ? '<p class="mini">Rescheduled from ' + h(when(m.rescheduled_from)) + (m.reason ? " — " + h(m.reason) : "") + "</p>" : "";
     const alt = m.status === "pending" && m.alt_at ? '<p class="role-note">You suggested <strong>' + h(when(m.alt_at)) + "</strong>. The team will accept or decline it.</p>" : "";
     const link = m.link ? '<a href="' + h(m.link) + '" target="_blank" rel="noopener noreferrer">Open meeting link ↗</a>' : "No link";
-    const notes = live ? '<form class="wm-notes" data-wm-form="notes"><h3>Meeting notes &amp; discussion summary</h3><label class="field"><span class="mini">Visible to the project team' + (m.notes_at ? " · last saved " + h(when(m.notes_at)) + (m.notes_by ? " by " + h(m.notes_by) : "") : "") + '</span><textarea name="notes" rows="5" maxlength="10000" placeholder="What was discussed?">' + h(m.notes) + '</textarea></label><button class="button" type="submit">Save notes</button></form>' :
-      (m.notes ? "<h3>Meeting notes</h3><p>" + h(m.notes) + "</p>" : "");
+    const notes = live ? '<form class="wm-notes" data-wm-form="notes"><h3>Shared meeting summary</h3><label class="field"><span class="mini">Visible to the student and project team' + (m.shared_notes_at ? " · last saved " + h(when(m.shared_notes_at)) + (m.shared_notes_by ? " by " + h(m.shared_notes_by) : "") : "") + '</span><textarea name="notes" rows="4" maxlength="10000" placeholder="Write the meeting summary and guidance to share with the student…">' + h(m.shared_notes !== undefined ? m.shared_notes : (m.notes || '')) + '</textarea></label><button class="button" type="submit">Save &amp; share notes</button></form><form class="wm-notes" data-wm-form="private-notes"><h3>Your private notes</h3><label class="field"><span class="mini">Only you can see these notes</span><textarea name="notes" rows="3" maxlength="10000" placeholder="Private reminders for yourself…">' + h(m.personal_notes || '') + '</textarea></label><button class="button secondary" type="submit">Save private notes</button></form>' :
+      ((m.shared_notes !== undefined ? m.shared_notes : m.notes) ? "<h3>Shared meeting notes</h3><p>" + h(m.shared_notes !== undefined ? m.shared_notes : m.notes) + "</p>" : "");
     const members = (W.members[m.project_id] || []);
     const form = live ? '<form class="wm-item-form" data-wm-form="item"><h3>Record a decision or action</h3><div class="wm-item-grid"><label class="field">Type<select name="kind"><option value="decision">Decision</option><option value="action">Action item</option></select></label><label class="field wide">Description<input name="body" maxlength="600" required placeholder="e.g. Use 5-fold cross validation"></label><label class="field">Responsible member<select name="assignee"><option value="0">Not assigned</option>' + members.map((x) => '<option value="' + x.id + '">' + h(x.name) + "</option>").join("") + '</select></label><label class="field">Follow-up deadline<input type="date" name="due"></label></div><p class="mini">Responsible member and deadline apply to action items only.</p><button class="button secondary" type="submit">Add</button></form>' : "";
     const hist = W.history[m.id];
@@ -341,6 +341,7 @@
     W.day = "";
     W.act = "";
     W.project = (options && options.project) || 0;
+    W.sel = (options && Number(options.meeting)) || 0;
     W.members = {};
     W.files = {};
     W.history = {};
@@ -348,8 +349,10 @@
     root().innerHTML = '<div class="heading"><p>' + (kind === "milestone" ? "Follow each team’s research stages, review submissions and approve or request revisions." : "Respond to meeting requests, schedule discussions and keep decisions and action items with the team.") + '</p></div><p class="loading">Loading your assigned teams…</p>';
     await load(false);
     if (kind === "meeting" && W.data) {
+      const selectedMeeting = W.data.meetings.find((m) => m.id === W.sel);
       const upcoming = W.data.meetings.filter((m) => m.status === "scheduled").sort((a, b) => a.due_at - b.due_at)[0];
-      if (!W.data.summary.pending) W.tab = upcoming ? "upcoming" : "history";
+      if (selectedMeeting) W.tab = selectedMeeting.status === "pending" ? "requests" : selectedMeeting.status === "scheduled" ? "upcoming" : "history";
+      else if (!W.data.summary.pending) W.tab = upcoming ? "upcoming" : "history";
       render();
     }
     // Keep the workspace in sync with the student dashboard.
@@ -442,7 +445,9 @@
     } else if (kind === "reschedule") {
       await run(() => api("/api/meetings/" + m.id + "/respond", { action: "reschedule", due_at: toEpoch(String(data.get("when"))), reason: String(data.get("reason") || "").trim() }));
     } else if (kind === "notes") {
-      await run(() => api("/api/meetings/" + m.id + "/notes", { notes: String(data.get("notes") || "") }));
+      await run(() => api("/api/meetings/" + m.id + "/notes", { notes: String(data.get("notes") || ""), visibility: "shared" }));
+    } else if (kind === "private-notes") {
+      await run(() => api("/api/meetings/" + m.id + "/notes", { notes: String(data.get("notes") || ""), visibility: "private" }));
     } else if (kind === "item") {
       const type = String(data.get("kind"));
       const due = String(data.get("due") || "");

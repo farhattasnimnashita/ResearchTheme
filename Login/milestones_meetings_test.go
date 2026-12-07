@@ -342,3 +342,103 @@ func TestSupervisorScheduledMeetingAndMigrationRepeats(t *testing.T) {
 		t.Fatal("repeating the migration lost meetings")
 	}
 }
+
+func TestMeetingNotesPrivacyCalendarAndNotificationNavigation(t *testing.T) {
+	a, student, teacher, _, pid := workspaceFixture(t)
+	a.limits = nil
+	start := time.Now().Add(72 * time.Hour).Truncate(time.Minute).Unix()
+	meetingID := createdID(t, a, student, "/api/meetings", map[string]any{
+		"project_id": pid, "title": "Notes and calendar integration", "body": "Discuss findings", "due_at": start, "duration_min": 45,
+	})
+	path := "/api/meetings/" + itoa(meetingID)
+	expect(t, callNL(t, a, "POST", path+"/respond", map[string]any{"action": "accept"}, teacher), 200)
+
+	// A student can save private notes, but cannot publish shared supervisor notes.
+	expect(t, callNL(t, a, "POST", path+"/notes", map[string]any{"notes": "My private reminders", "visibility": "private"}, student), 200)
+	expect(t, callNL(t, a, "POST", path+"/notes", map[string]any{"notes": "I am the student", "visibility": "shared"}, student), 403)
+
+	// A teacher can keep a private note and separately share a summary with the team.
+	expect(t, callNL(t, a, "POST", path+"/notes", map[string]any{"notes": "Teacher-only reminder", "visibility": "private"}, teacher), 200)
+	expect(t, callNL(t, a, "POST", path+"/notes", map[string]any{"notes": "Please compare the two result tables", "visibility": "shared"}, teacher), 200)
+
+	var studentNotes struct {
+		Personal string `json:"personal_note"`
+		Shared   string `json:"shared_note"`
+	}
+	studentResponse := callNL(t, a, "GET", path+"/notes", nil, student)
+	expect(t, studentResponse, 200)
+	if err := json.Unmarshal(studentResponse.Body.Bytes(), &studentNotes); err != nil {
+		t.Fatal(err)
+	}
+	if studentNotes.Personal != "My private reminders" || studentNotes.Shared != "Please compare the two result tables" {
+		t.Fatalf("student notes are not correctly separated: %+v", studentNotes)
+	}
+
+	var teacherNotes struct {
+		Personal string `json:"personal_note"`
+		Shared   string `json:"shared_note"`
+	}
+	teacherResponse := callNL(t, a, "GET", path+"/notes", nil, teacher)
+	expect(t, teacherResponse, 200)
+	if err := json.Unmarshal(teacherResponse.Body.Bytes(), &teacherNotes); err != nil {
+		t.Fatal(err)
+	}
+	if teacherNotes.Personal != "Teacher-only reminder" || teacherNotes.Shared != "Please compare the two result tables" {
+		t.Fatalf("teacher notes are not correctly separated: %+v", teacherNotes)
+	}
+
+	// The accepted meeting must be visible in the calendar with a deep link.
+	calendarResponse := callNL(t, a, "GET", "/api/calendar", nil, student)
+	expect(t, calendarResponse, 200)
+	var events []calendarEvent
+	if err := json.Unmarshal(calendarResponse.Body.Bytes(), &events); err != nil {
+		t.Fatal(err)
+	}
+	foundMeeting := false
+	for _, event := range events {
+		if event.ID == meetingID {
+			foundMeeting = event.Kind == "meeting" && event.Status == "scheduled" && event.Route == "#meetings/"+itoa(meetingID)
+		}
+	}
+	if !foundMeeting {
+		t.Fatal("accepted meeting did not appear in the calendar with its meeting link")
+	}
+
+	// Shared-note notifications contain the meeting destination and can be read individually.
+	notificationResponse := callNL(t, a, "GET", "/api/notifications", nil, student)
+	expect(t, notificationResponse, 200)
+	var notifications []struct {
+		ID         int64  `json:"id"`
+		Message    string `json:"message"`
+		TargetType string `json:"target_type"`
+		TargetID   int64  `json:"target_id"`
+		Route      string `json:"route"`
+		ReadAt     int64  `json:"read_at"`
+	}
+	if err := json.Unmarshal(notificationResponse.Body.Bytes(), &notifications); err != nil {
+		t.Fatal(err)
+	}
+	var noteNoticeID int64
+	for _, n := range notifications {
+		if strings.Contains(n.Message, "Supervisor shared meeting notes") {
+			if n.TargetType != "meeting" || n.TargetID != meetingID || n.Route != "#meetings/"+itoa(meetingID) {
+				t.Fatalf("shared-note notification has the wrong destination: %+v", n)
+			}
+			noteNoticeID = n.ID
+			break
+		}
+	}
+	if noteNoticeID == 0 {
+		t.Fatal("student did not receive a shared-meeting-note notification")
+	}
+	expect(t, callNL(t, a, "POST", "/api/notifications/"+itoa(noteNoticeID)+"/read", map[string]any{}, student), 200)
+}
+
+func TestNotificationRouteForProjectRecords(t *testing.T) {
+	if got := notificationRoute("student", "task", "task", 42, 7); got != "#milestones/42" {
+		t.Fatalf("student task notification route = %q", got)
+	}
+	if got := notificationRoute("teacher", "task", "task", 42, 7); got != "#projects/7/progress" {
+		t.Fatalf("teacher task notification route = %q", got)
+	}
+}

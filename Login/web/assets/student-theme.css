@@ -583,3 +583,24 @@ html[data-theme="dark"] .rb-project-empty{background:#261019;border-color:#68404
 /* Keep the theme control discoverable in the dashboard's upper-right corner. */
 body:not(.research-app) .floating-theme{top:16px;right:18px;bottom:auto;z-index:10000}
 @media(max-width:640px){body:not(.research-app) .floating-theme{top:10px;right:10px;padding:9px 12px;font-size:12px}.rb-research-project-card{padding:14px}}
+
+
+/* Meeting notes, notification destinations and live dashboard projections. */
+.rb-meeting-personal-note,.rb-meeting-shared-notes{margin:16px 0;padding:14px 16px;border:1px solid #ead3dc;border-radius:12px;background:#fff8fa}
+.rb-meeting-personal-note label{display:grid;gap:8px;font-weight:700;color:#551426}
+.rb-meeting-personal-note textarea{width:100%;min-height:86px;padding:10px 12px;border:1px solid #dec4ce;border-radius:9px;font:inherit;resize:vertical}
+.rb-meeting-personal-note button{margin-top:10px}
+.rb-meeting-personal-note small,.rb-meeting-shared-notes small{display:block;margin-top:7px;color:#765d67}
+.rb-dashboard-current-project dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:16px 0}
+.rb-dashboard-current-project dl>div{padding:10px 12px;border:1px solid #ead3dc;border-radius:10px}
+.rb-dashboard-current-project dt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#8a6674}
+.rb-dashboard-current-project dd{margin:5px 0 0;font-weight:700;overflow-wrap:anywhere}
+.rb-dashboard-activity{margin:0;padding-left:20px}
+.rb-dashboard-activity li{margin:0 0 12px}
+.rb-dashboard-activity small{display:block;margin-top:3px;color:#806d75}
+.rb-notification-target{outline:3px solid #c77b96!important;outline-offset:4px;scroll-margin:100px;animation:rb-notification-highlight 1.8s ease-out}
+@keyframes rb-notification-highlight{0%{box-shadow:0 0 0 8px rgba(199,123,150,.28)}100%{box-shadow:0 0 0 0 rgba(199,123,150,0)}}
+html[data-theme="dark"] .rb-meeting-personal-note,html[data-theme="dark"] .rb-meeting-shared-notes{background:#261019;border-color:#68404f}
+html[data-theme="dark"] .rb-meeting-personal-note label,html[data-theme="dark"] .rb-meeting-personal-note textarea{color:#f5eaf0}
+html[data-theme="dark"] .rb-meeting-personal-note textarea{background:#180b10;border-color:#68404f}
+html[data-theme="dark"] .rb-dashboard-current-project dl>div{border-color:#49313b}

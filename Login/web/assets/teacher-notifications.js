@@ -43,6 +43,7 @@
     const link = document.createElement('a');
     link.href = teacherNotificationLink(newest); link.textContent = 'View update →';
     link.addEventListener('click', () => {
+      fetch('/api/notifications/' + Number(newest.id) + '/read', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'ResearchBridge'},body:'{}'}).catch(() => {});
       card.remove();
       if (link.hash.startsWith('#research-tool-reviews')) {
         // Open the review panel even when the browser is already on this hash

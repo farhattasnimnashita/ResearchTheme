@@ -554,7 +554,7 @@ func (a *App) submitFinalSubmission(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "Could not save the final submission.")
 		return
 	}
-	a.notifyProject(in.ProjectID, u.ID, "final_submission", "Final research project submitted for review — Version "+strconv.FormatInt(version, 10))
+	a.notifyProjectTarget(in.ProjectID, u.ID, "final_submission", "Final research project submitted for review — Version "+strconv.FormatInt(version, 10), "final_submission", id)
 	reply(w, 201, map[string]any{"id": id, "version_no": version, "status": reviewPending, "message": "Final project submitted to your assigned supervisor."})
 }
 
@@ -623,7 +623,7 @@ func (a *App) reviewFinalSubmission(w http.ResponseWriter, r *http.Request) {
 	if in.Decision == "revision" {
 		message += " Correction: " + in.Reason
 	}
-	a.notifyProject(projectID, u.ID, "final_submission", message)
+	a.notifyProjectTarget(projectID, u.ID, "final_submission", message, "final_submission", id)
 	reply(w, 200, map[string]any{"message": "Final submission " + strings.ToLower(label) + ".", "status": status, "reviewed_at": now})
 }
 

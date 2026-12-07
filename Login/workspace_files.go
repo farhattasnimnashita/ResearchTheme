@@ -145,7 +145,7 @@ func (a *App) workspaceFiles(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if r.FormValue("silent") != "1" {
-			a.notifyProject(pid, u.ID, "submission", "File uploaded: "+name)
+			a.notifyProjectTarget(pid, u.ID, "submission", "File uploaded: "+name, "workspace_file", id)
 		}
 
 		reply(w, 201, map[string]any{
