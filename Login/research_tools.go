@@ -506,6 +506,36 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 			fail(w, 500, "Could not encode the updated research record.")
 			return
 		}
+		if feature == "risk-decision-log" && u.Role == "student" {
+			var teacherID int64
+			if err := a.db.QueryRow(`SELECT COALESCE(teacher_id,0) FROM projects WHERE id=?`, in.ProjectID).Scan(&teacherID); err != nil {
+				fail(w, 500, "Could not identify the assigned supervisor.")
+				return
+			}
+			tx, txErr := a.db.Begin()
+			if txErr != nil {
+				fail(w, 500, "Could not start the risk log update.")
+				return
+			}
+			defer tx.Rollback()
+			if _, txErr = tx.Exec(`UPDATE research_tool_records SET title=?, fields_json=?, updated_at=? WHERE id=? AND project_id=? AND feature_key=?`, title, string(encoded), now, in.ID, in.ProjectID, feature); txErr != nil {
+				fail(w, 500, "Could not update the risk log.")
+				return
+			}
+			if teacherID > 0 {
+				message := "Student updated Risk Register & Decision Log: " + title
+				if txErr = insertWorkspaceNotification(tx, teacherID, in.ProjectID, "risk-decision-log", message); txErr != nil {
+					fail(w, 500, "Risk log was not updated because the supervisor notification could not be saved.")
+					return
+				}
+			}
+			if txErr = tx.Commit(); txErr != nil {
+				fail(w, 500, "Could not complete the risk log update.")
+				return
+			}
+			reply(w, 200, map[string]any{"id": in.ID, "message": "Risk log updated and supervisor notified."})
+			return
+		}
 		if u.Role == "student" && requiresApprovalNotification {
 			tx, txErr := a.db.Begin()
 			if txErr != nil {
@@ -567,6 +597,37 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 			return
 		}
 		reply(w, 201, map[string]any{"id": id, "message": "Research record submitted for supervisor review. Student and teacher notifications have been created."})
+		return
+	}
+	if feature == "risk-decision-log" && u.Role == "student" {
+		var teacherID int64
+		if err := a.db.QueryRow(`SELECT COALESCE(teacher_id,0) FROM projects WHERE id=?`, in.ProjectID).Scan(&teacherID); err != nil {
+			fail(w, 500, "Could not identify the assigned supervisor.")
+			return
+		}
+		tx, txErr := a.db.Begin()
+		if txErr != nil {
+			fail(w, 500, "Could not start the risk log submission.")
+			return
+		}
+		defer tx.Rollback()
+		id, txErr := tx.InsertID(`INSERT INTO research_tool_records(project_id, feature_key, title, fields_json, created_by, created_at, updated_at) VALUES(?,?,?,?,?,?,?)`, in.ProjectID, feature, title, string(encoded), u.ID, now, now)
+		if txErr != nil {
+			fail(w, 500, "Could not save the risk log.")
+			return
+		}
+		if teacherID > 0 {
+			message := "Student submitted Risk Register & Decision Log: " + title
+			if txErr = insertWorkspaceNotification(tx, teacherID, in.ProjectID, "risk-decision-log", message); txErr != nil {
+				fail(w, 500, "Risk log was not submitted because the supervisor notification could not be saved.")
+				return
+			}
+		}
+		if txErr = tx.Commit(); txErr != nil {
+			fail(w, 500, "Could not complete the risk log submission.")
+			return
+		}
+		reply(w, 201, map[string]any{"id": id, "message": "Risk log saved and supervisor notified."})
 		return
 	}
 	id, err := a.db.InsertID(`INSERT INTO research_tool_records(project_id, feature_key, title, fields_json, created_by, created_at, updated_at) VALUES(?,?,?,?,?,?,?)`, in.ProjectID, feature, title, string(encoded), u.ID, now, now)

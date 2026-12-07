@@ -14,10 +14,8 @@
             "final-submission": "Final Submission",
             files: "Files & Feedback",
             meetings: "Meetings",
-            calendar: "Research Calendar",
             "research-search": "Advanced Research Portal",
             "literature-review": "Literature Review Matrix",
-            "research-ethics": "Research Ethics & Approval",
             "experiment-reproducibility": "Experiment Reproducibility",
             "feedback-resolution": "Reviewer Feedback Resolution Tracker",
             "citation-manager": "Citation & Reference Manager",
@@ -36,6 +34,11 @@
 
         function showPage() {
             let selected = (location.hash.slice(1).split("/")[0] || "dashboard");
+
+            // Calendar is now embedded in Meetings; send old bookmarks there.
+            if (selected === "calendar") { location.hash = "#meetings"; return; }
+            // Retire the standalone ethics page while keeping old notification links safe.
+            if (selected === "research-ethics") { location.hash = "#notifications"; return; }
 
             if (!Object.prototype.hasOwnProperty.call(titles, selected)) {
                 selected = "dashboard";
@@ -521,14 +524,16 @@ if (studentLogoutButton) {
     }
 
     function studentNotificationLink(notification) {
-        if (notification?.route) return String(notification.route);
+        const savedRoute = String(notification?.route || "");
+        if (savedRoute.includes("research-ethics") || savedRoute.includes("ethics_review")) return "#notifications";
+        if (savedRoute) return savedRoute;
         const kind = String(notification?.kind || "");
         if (kind === "meeting") return notification?.target_id ? `#meetings/${Number(notification.target_id)}` : "#meetings";
         if (kind === "milestone") return notification?.target_id ? `#milestones/${Number(notification.target_id)}` : "#milestones";
         if (kind === "submission" || kind === "proposal") return "#proposal";
         if (kind === "final_submission") return "#final-submission";
         if (kind === "file" || kind === "workspace_file") return "#files";
-        if (kind === "ethics_review") return "#research-ethics";
+        if (kind === "ethics_review") return "#notifications";
         if (kind === "dataset-registry") return "#dataset-registry";
         if (kind === "research-budget") return "#research-budget";
         if (kind === "experiment-reproducibility") return "#experiment-reproducibility";

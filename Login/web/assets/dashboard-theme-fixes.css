@@ -98,3 +98,99 @@ html[data-theme="dark"] body.teacher-design :is(dialog,.modal,.wm-dialog) :is(in
   color: #E0EDF6 !important;
   border-color: #34566E !important;
 }
+
+
+/* Keep the theme control in the top action row, immediately left of notifications.
+   It must not float over the AI launcher, notification bell, or logout control. */
+body:not(.research-app) .header-actions .floating-theme,
+body.research-app .session-actions .floating-theme {
+  position: static !important;
+  inset: auto !important;
+  flex: 0 0 auto;
+  align-self: center;
+  width: auto;
+  max-width: 100%;
+  min-height: 42px;
+  margin: 0;
+  padding: 0 13px;
+  border-radius: 12px;
+  box-shadow: none;
+  white-space: nowrap;
+  z-index: auto !important;
+  transform: none;
+}
+body:not(.research-app) .header-actions,
+body.research-app .session-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  body:not(.research-app) .header-actions,
+  body.research-app .session-actions {
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  body:not(.research-app) .header-actions .floating-theme,
+  body.research-app .session-actions .floating-theme {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+}
+
+/* Calendar is now part of the Student Meetings workspace. */
+.rb-student-calendar-card {
+  margin: 24px 0; padding: 22px; border: 1px solid #ead7dc; border-radius: 18px;
+  background: #fffafa; box-shadow: 0 8px 22px #5b1b2a0b;
+}
+.rb-student-calendar-intro h3 { margin: 4px 0 6px; color: #68152b; }
+.rb-student-calendar-intro p:last-child { margin: 0; color: #765a64; }
+.rb-student-calendar-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; margin:18px 0 14px; }
+.rb-student-calendar-toolbar h3 { margin:0 0 4px; color:#68152b; }
+.rb-student-calendar-toolbar p { margin:0; color:#765a64; font-size:12px; }
+.rb-student-calendar-controls { display:flex; align-items:center; gap:7px; }
+.rb-student-calendar-controls button { min-width:40px; min-height:38px; }
+.rb-student-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; }
+.rb-student-calendar-weekday { padding:8px 4px; text-align:center; font-size:11px; font-weight:800; color:#94445c; }
+.rb-student-calendar-day { min-width:0; min-height:94px; padding:7px; border:1px solid #f0e2e5; border-radius:10px; background:#fff; overflow:hidden; }
+.rb-student-calendar-day.is-empty { background:transparent; border-color:transparent; }
+.rb-student-calendar-day.is-today { border:2px solid #94445c; background:#fff5f7; }
+.rb-student-calendar-date { display:block; margin-bottom:5px; font-size:12px; font-weight:800; color:#68152b; }
+.rb-student-calendar-event { display:block; margin:3px 0; padding:3px 5px; border-radius:5px; font-size:10px; line-height:1.25; text-decoration:none; overflow-wrap:anywhere; color:#68152b; background:#f9eaf0; }
+.rb-student-calendar-event.is-deadline { color:#174a65; background:#e7f3f8; }
+.rb-student-calendar-more { display:block; color:#765a64; font-size:10px; }
+.rb-student-calendar-agenda { display:grid; gap:8px; margin-top:18px; }
+.rb-student-calendar-agenda h4 { margin:0 0 4px; color:#68152b; }
+.rb-student-calendar-agenda-item { display:grid; grid-template-columns:minmax(135px,auto) 1fr; gap:3px 12px; padding:11px 13px; border:1px solid #f0e2e5; border-radius:10px; text-decoration:none; color:#321821; background:#fff; }
+.rb-student-calendar-agenda-item strong { overflow-wrap:anywhere; }
+.rb-student-calendar-agenda-date { grid-row:span 2; color:#94445c; font-size:12px; font-weight:700; }
+.rb-student-calendar-agenda-item small { color:#765a64; }
+html[data-theme="dark"] .rb-student-calendar-card { background:#261019; border-color:#49313B; box-shadow:none; }
+html[data-theme="dark"] .rb-student-calendar-intro h3,
+html[data-theme="dark"] .rb-student-calendar-toolbar h3,
+html[data-theme="dark"] .rb-student-calendar-agenda h4 { color:#F5E9E5; }
+html[data-theme="dark"] .rb-student-calendar-intro p:last-child,
+html[data-theme="dark"] .rb-student-calendar-toolbar p,
+html[data-theme="dark"] .rb-student-calendar-more,
+html[data-theme="dark"] .rb-student-calendar-agenda-item small { color:#D7BEC5; }
+html[data-theme="dark"] .rb-student-calendar-weekday { color:#D99AAA; }
+html[data-theme="dark"] .rb-student-calendar-day { background:#180B10; border-color:#49313B; }
+html[data-theme="dark"] .rb-student-calendar-day.is-empty { background:transparent; border-color:transparent; }
+html[data-theme="dark"] .rb-student-calendar-day.is-today { background:#430D18; border-color:#D4869D; }
+html[data-theme="dark"] .rb-student-calendar-date { color:#F5E9E5; }
+html[data-theme="dark"] .rb-student-calendar-event { background:#430D18; color:#F5E9E5; }
+html[data-theme="dark"] .rb-student-calendar-event.is-deadline { background:#15374B; color:#D8F0FC; }
+html[data-theme="dark"] .rb-student-calendar-agenda-item { background:#180B10; border-color:#49313B; color:#F5E9E5; }
+html[data-theme="dark"] .rb-student-calendar-agenda-date { color:#D99AAA; }
+@media (max-width: 680px) {
+  .rb-student-calendar-card { padding:14px; }
+  .rb-student-calendar-grid { gap:3px; }
+  .rb-student-calendar-day { min-height:72px; padding:4px; }
+  .rb-student-calendar-weekday { font-size:10px; padding:6px 2px; }
+  .rb-student-calendar-event { font-size:9px; padding:2px 3px; }
+  .rb-student-calendar-toolbar { align-items:flex-start; flex-direction:column; }
+  .rb-student-calendar-agenda-item { grid-template-columns:1fr; }
+  .rb-student-calendar-agenda-date { grid-row:auto; }
+}

@@ -13,10 +13,10 @@
 <script src="/assets/student-placement.js?v=20261207-team-layout2" defer></script>
 <link rel="stylesheet" href="/assets/thesis-guidelines.css?v=20261024">
 
-<link rel="stylesheet" href="/assets/ethics.css">
 <link rel="stylesheet" href="/assets/advanced-research.css?v=20261127-portal">
 <link rel="stylesheet"
       href="/assets/student-theme.css?v=3">
+ <link rel="stylesheet" href="/assets/sidebar-resize.css?v=20261207-resize1">
 </head>
 
 <body>
@@ -40,12 +40,10 @@
             <a href="#milestones">Milestones</a>
             <a href="#final-submission">Final Submission</a>
             <a href="#meetings">Meetings</a>
-            <a href="#calendar">Calendar</a>
             <p class="menu-title">RESEARCH TOOLS</p>
 
 <a href="#research-search">Advanced Research Portal</a>
 <a href="#literature-review">Literature Review Matrix</a>
-<a href="#research-ethics">Research Ethics & Approval</a>
 <a href="#experiment-reproducibility">Experiment Reproducibility</a>
 <a href="#feedback-resolution">Feedback Resolution Tracker</a>
 <a href="#risk-decision-log">Risk Register & Decision Log</a>
@@ -402,10 +400,6 @@
             </article>
         </section>
         <!-- Notifications -->
-<section id="calendar" class="page" hidden>
-    <div class="rb-workspace-heading"><div><p class="rb-kicker">PROJECT SCHEDULE</p><h2>Research Calendar</h2><p>Confirmed meetings and active project deadlines, loaded from your research workspace.</p></div></div>
-    <div id="student-calendar-events" class="rb-meeting-list" aria-live="polite"><p>Loading calendar…</p></div>
-</section>
 <section id="notifications" class="page" hidden>
     <article class="card">
         <h2>🔔 Team Notifications</h2>
@@ -681,6 +675,12 @@
         </article>
         <article class="rb-meeting-list-card"><div class="rb-section-heading"><div><h3>Meeting timeline</h3><p>Upcoming sessions and previous discussions</p></div><span id="meeting-count" class="rb-count-pill">0 sessions</span></div><div id="meeting-list" class="rb-meeting-list" aria-live="polite"><div class="rb-empty-illustration"><span>◷</span><strong>Loading your meetings</strong><p>Your confirmed and pending meetings will appear here.</p></div></div></article>
     </div>
+    <section class="rb-student-calendar-card" aria-labelledby="student-meeting-calendar-title">
+        <div class="rb-student-calendar-intro">
+            <div><p class="rb-kicker">PROJECT SCHEDULE</p><h3 id="student-meeting-calendar-title">Meeting &amp; Research Calendar</h3><p>Confirmed meetings and active research deadlines across your projects.</p></div>
+        </div>
+        <div id="student-meeting-calendar" aria-live="polite"><p class="rb-empty-illustration">Loading your calendar…</p></div>
+    </section>
     <aside class="rb-meeting-tip"><span aria-hidden="true">✧</span><p><strong>Make every meeting useful.</strong> Before the session, note your completed work, current blockers and the decisions you need. Afterward, record agreed next steps in your project workspace.</p></aside>
 </section>
 <!-- Advanced Research Portal -->
@@ -1037,82 +1037,6 @@
 
 </section>
 
-<!-- 2. Research Ethics & Approval -->
-<!-- Replace the existing Research Ethics & Approval section with this section. -->
-<section id="research-ethics" class="page" hidden>
-    <div class="ethics-page">
-        <header class="ethics-hero">
-            <p class="ethics-eyebrow">RESPONSIBLE RESEARCH</p>
-            <h2>Research Ethics &amp; Approval</h2>
-            <p>Track ethics requirements, committee decisions, consent planning and official approval documents.</p>
-            <div class="ethics-important">
-                <span aria-hidden="true">!</span>
-                <p>Supervisor approval is separate from official ethics committee approval. Only record official committee approval after the committee issues its decision.</p>
-            </div>
-        </header>
-
-        <div class="ethics-stats">
-            <article class="ethics-stat"><span>Projects tracked</span><strong id="ethics-total">0</strong></article>
-            <article class="ethics-stat"><span>Awaiting decision</span><strong id="ethics-awaiting">0</strong></article>
-            <article class="ethics-stat"><span>Approved records</span><strong id="ethics-approved">0</strong></article>
-        </div>
-
-        <section class="ethics-panel">
-            <div class="ethics-panel-heading">
-                <div><p class="ethics-eyebrow">REVIEW WORKFLOW</p><h3>Research Ethics & Approval</h3><p>Select your existing research project; its name is not entered again.</p></div>
-                <span class="ethics-heading-icon" aria-hidden="true">✓</span>
-            </div>
-
-            <div id="ethics-no-project" class="ethics-empty" hidden>
-                <h4>No research project found</h4>
-                <p>Create or join a project first. It will appear in this list automatically.</p>
-                <a class="ethics-link" href="#project-ideas">Go to Choose Project →</a>
-            </div>
-
-            <form id="ethics-form">
-                <div class="ethics-form-grid">
-                    <div class="ethics-field ethics-field-wide"><label for="ethics-project">Research project *</label><select id="ethics-project" name="project_id" required><option value="">Loading projects...</option></select><small id="ethics-project-hint">Choose the project this ethics record belongs to.</small></div>
-                    <div class="ethics-field"><label for="ethics-required">Ethics review required? *</label><select id="ethics-required" name="ethics_required" required><option value="Not sure">Not sure</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
-                    <div class="ethics-field"><label for="ethics-review-status">Ethics committee status *</label><select id="ethics-review-status" name="review_status" required><option value="Not started">Not started</option><option value="Preparing">Preparing</option><option value="Submitted">Submitted</option><option value="Changes requested">Changes requested</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option><option value="Exempt">Exempt</option><option value="Not required">Not required</option></select></div>
-                    <div class="ethics-field ethics-field-wide"><p id="ethics-status-help" class="ethics-guidance">Check your university's rules to decide whether review or exemption is required.</p></div>
-
-                    <div class="ethics-divider ethics-field-wide"><h4>Committee &amp; application</h4><p>Record who reviews the application and when it was submitted.</p></div>
-                    <div class="ethics-field"><label for="ethics-committee">Review body / committee</label><input id="ethics-committee" name="committee" maxlength="250" placeholder="e.g. University Ethics Committee"></div>
-                    <div class="ethics-field"><label for="ethics-application-reference">Application reference</label><input id="ethics-application-reference" name="application_reference" maxlength="250" placeholder="Official application reference, if assigned"></div>
-                    <div class="ethics-field"><label for="ethics-submission-date">Application submission date</label><input id="ethics-submission-date" name="submission_date" type="date"></div>
-                    <div class="ethics-field"><label for="ethics-decision-date">Decision date</label><input id="ethics-decision-date" name="decision_date" type="date"></div>
-
-                    <div class="ethics-divider ethics-field-wide"><h4>Approval evidence</h4><p>Complete these details only when the official decision is available.</p></div>
-                    <div class="ethics-field"><label for="ethics-approval-number">Approval / exemption number</label><input id="ethics-approval-number" name="approval_number" maxlength="250" placeholder="Official reference number"></div>
-                    <div class="ethics-field"><label for="ethics-expiry-date">Approval expiry date</label><input id="ethics-expiry-date" name="expiry_date" type="date"></div>
-                    <div class="ethics-field ethics-field-wide"><label for="ethics-document-url">Official document link</label><input id="ethics-document-url" name="document_url" type="url" maxlength="2000" placeholder="https://... secure application or approval document link"><small>Use a restricted-access link for confidential documents.</small></div>
-
-                    <div class="ethics-divider ethics-field-wide"><h4>Participants &amp; consent</h4><p>Store the consent approach here; keep detailed privacy and risk plans in their dedicated tools.</p></div>
-                    <div class="ethics-field"><label for="ethics-participants">Human participants involved?</label><select id="ethics-participants" name="participants_involved"><option value="Not sure">Not sure</option><option value="Yes">Yes</option><option value="No">No</option></select></div>
-                    <div class="ethics-field"><label for="ethics-consent-method">Consent method</label><select id="ethics-consent-method" name="consent_method"><option value="">Select a method</option><option value="Written informed consent">Written informed consent</option><option value="Online consent">Online consent</option><option value="Verbal consent">Verbal consent</option><option value="Committee-approved waiver">Committee-approved waiver</option><option value="Not applicable">Not applicable</option><option value="Other">Other</option></select></div>
-                    <div class="ethics-field ethics-field-wide"><label for="ethics-consent-plan">Consent plan</label><textarea id="ethics-consent-plan" name="consent_plan" rows="4" maxlength="5000" placeholder="How will participants be informed and give consent? If not applicable, explain briefly."></textarea></div>
-                    <div class="ethics-field ethics-field-wide"><label for="ethics-committee-conditions">Committee conditions / requested changes</label><textarea id="ethics-committee-conditions" name="committee_conditions" rows="3" maxlength="5000" placeholder="Record the committee's conditions or requested changes."></textarea></div>
-                </div>
-
-                <div class="ethics-form-actions">
-                    <button id="ethics-save-button" class="button" type="submit">Save Ethics Record</button>
-                    <button id="ethics-request-review-button" class="button secondary" type="button" disabled>Request Supervisor Review</button>
-                    <button id="ethics-discard-button" class="button secondary" type="button">Discard Unsaved Changes</button>
-                </div>
-                <p id="research-ethics-status" class="ethics-message" role="status" aria-live="polite"></p>
-            </form>
-        </section>
-
-        <section class="ethics-panel">
-            <div class="ethics-panel-heading"><div><p class="ethics-eyebrow">SAVED RECORDS</p><h3>Research Ethics & Approval records</h3><p>Check the committee status and the separate supervisor review status.</p></div></div>
-            <p id="ethics-records-empty" class="ethics-empty" hidden>No ethics records have been saved yet.</p>
-            <div id="ethics-records" class="ethics-record-grid"></div>
-        </section>
-
-        <p class="ethics-crosslinks">Detailed project risks belong in the <a href="#risk-decision-log">Risk Register</a>; data permissions belong in.</p>
-    </div>
-</section>
-
 <!-- 3. Experiment Reproducibility -->
 <section id="experiment-reproducibility" class="page" hidden>
     <article class="research-feature-card tracking-workspace">
@@ -1278,22 +1202,20 @@
         </form>
     </dialog>
 <div id="research-feature-sections"></div>
-       <script src="/assets/nashita-dashboard.js?v=20261207-sync2" defer></script>
-       <script src="/assets/student-calendar.js?v=20261207-calendar1" defer></script>
-       <script src="/assets/student-workspace-visuals.js?v=20261207-sync2" defer></script>
+       <script src="/assets/nashita-dashboard.js?v=20261207-calendar-ethics1" defer></script>
+       <script src="/assets/student-workspace-visuals.js?v=20261207-meetings-calendar1" defer></script>
        <script src="/assets/student-dashboard-live.js?v=20261207-sync2" defer></script>
        <link rel="stylesheet" href="/assets/student-final-submission.css?v=20261206-finalflow1">
        <script src="/assets/student-final-submission.js?v=20261206-finalflow1" defer></script>
        <script src="/assets/team-search.js?v=20261117-teamflow" defer></script>
        <script src="/assets/project-ideas.js" defer></script>
        <script src="/assets/proposal.js" defer></script>
-       <script src="/assets/ethics.js" defer></script>
        <link rel="stylesheet" href="/assets/student-research-features.css">
        <link rel="stylesheet" href="/assets/project-research-tools.css?v=20261206-review-all">
        <link rel="stylesheet" href="/assets/research-tracking.css?v=20261206-supervisor-reviews">
 <link rel="stylesheet" href="/assets/student-theme.css?v=3">
 <link rel="stylesheet" href="/assets/team-profile-polish.css?v=20261117-burgundy-pink">
-<link rel="stylesheet" href="/assets/dashboard-theme-fixes.css?v=20261207-multi-project1">
+<link rel="stylesheet" href="/assets/dashboard-theme-fixes.css?v=20261207-theme-toolbar2">
 <link rel="stylesheet" href="/assets/student-research-teams-layout.css?v=20261207-layout1">
    <script src="/assets/student-research-features.js" defer></script>
    <script src="/assets/project-research-tools.js?v=20261206-review-all" defer></script>
@@ -1303,6 +1225,7 @@
 <link rel="stylesheet" href="/assets/researchbridge-ai.css?v=20261206">
 <link rel="stylesheet" href="/assets/student-milestone-layout.css?v=20261207-layoutfix1">
 <script src="/assets/researchbridge-ai.js?v=20261206" defer></script>
-<script src="/assets/student-theme.js?v=1" defer></script>
+<script src="/assets/student-theme.js?v=20261207-theme-toolbar2" defer></script>
+ <script src="/assets/sidebar-resize.js?v=20261207-resize1" defer></script>
 </body>
 </html>

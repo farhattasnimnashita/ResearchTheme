@@ -38,6 +38,7 @@ type feedbackRecord struct {
 	ID             int64  `json:"id"`
 	ProjectID      int64  `json:"project_id"`
 	ProjectTitle   string `json:"project_title"`
+	StudentName    string `json:"student_name"`
 	Source         string `json:"source"`
 	ReceivedDate   string `json:"received_date"`
 	CommentSummary string `json:"comment_summary"`
@@ -264,12 +265,13 @@ func (a *App) listResearchTracking(w http.ResponseWriter, u User, kind string) {
 	}
 
 	rows, err := a.db.Query(`
-		SELECT f.id, f.project_id, p.title, f.source,
+		SELECT f.id, f.project_id, p.title, COALESCE(s.name,''), f.source,
 			f.received_date, f.comment_summary, f.priority,
 			f.owner, f.response_plan, f.status, f.due_date,
 			f.evidence_link, f.resolution_note, f.created_at
 		FROM feedback_resolution_records f
 		JOIN projects p ON p.id = f.project_id
+		LEFT JOIN users s ON s.id = f.created_by
 		WHERE `+condition+`
 		ORDER BY f.created_at DESC, f.id DESC
 	`, args...)
@@ -283,7 +285,7 @@ func (a *App) listResearchTracking(w http.ResponseWriter, u User, kind string) {
 	for rows.Next() {
 		var item feedbackRecord
 		if err := rows.Scan(
-			&item.ID, &item.ProjectID, &item.ProjectTitle,
+			&item.ID, &item.ProjectID, &item.ProjectTitle, &item.StudentName,
 			&item.Source, &item.ReceivedDate, &item.CommentSummary,
 			&item.Priority, &item.Owner, &item.ResponsePlan,
 			&item.Status, &item.DueDate, &item.EvidenceLink,
@@ -553,7 +555,58 @@ func (a *App) saveFeedbackRecord(w http.ResponseWriter, r *http.Request, u User)
 	}
 
 	now := time.Now().Unix()
+	var teacherID int64
+	if u.Role == "student" {
+		if err := a.db.QueryRow(`SELECT COALESCE(teacher_id,0) FROM projects WHERE id=?`, in.ProjectID).Scan(&teacherID); err != nil {
+			fail(w, 500, "Could not identify the assigned supervisor.")
+			return
+		}
+		if teacherID <= 0 {
+			fail(w, 409, "Assign a supervisor to this project before sharing feedback with the Teacher Dashboard.")
+			return
+		}
+	}
+
 	if in.ID > 0 {
+		if u.Role == "student" {
+			tx, txErr := a.db.Begin()
+			if txErr != nil {
+				fail(w, 500, "Could not start the feedback update.")
+				return
+			}
+			defer tx.Rollback()
+			result, txErr := tx.Exec(`
+				UPDATE feedback_resolution_records
+				SET source=?, received_date=?, comment_summary=?, priority=?,
+					owner=?, response_plan=?, status=?, due_date=?,
+					evidence_link=?, resolution_note=?, updated_at=?
+				WHERE id=? AND project_id=?
+			`, in.Source, in.ReceivedDate, in.CommentSummary, in.Priority,
+				in.Owner, in.ResponsePlan, in.Status, in.DueDate,
+				in.EvidenceLink, in.ResolutionNote, now, in.ID, in.ProjectID)
+			if txErr != nil {
+				fail(w, 500, "Could not update feedback.")
+				return
+			}
+			if n, _ := result.RowsAffected(); n == 0 {
+				fail(w, 404, "Feedback record not found.")
+				return
+			}
+			message := "Student updated Feedback Resolution Tracker: " + in.CommentSummary
+			if len([]rune(message)) > 220 {
+				message = string([]rune(message)[:217]) + "..."
+			}
+			if txErr = insertWorkspaceNotification(tx, teacherID, in.ProjectID, "feedback-resolution", message); txErr != nil {
+				fail(w, 500, "Feedback was not updated because the supervisor notification could not be saved.")
+				return
+			}
+			if txErr = tx.Commit(); txErr != nil {
+				fail(w, 500, "Could not complete the feedback update.")
+				return
+			}
+			reply(w, 200, map[string]any{"id": in.ID, "message": "Feedback updated and supervisor notified."})
+			return
+		}
 		result, err := a.db.Exec(`
 			UPDATE feedback_resolution_records
 			SET source=?, received_date=?, comment_summary=?, priority=?,
@@ -572,6 +625,42 @@ func (a *App) saveFeedbackRecord(w http.ResponseWriter, r *http.Request, u User)
 			return
 		}
 		reply(w, 200, map[string]any{"id": in.ID, "message": "Feedback updated."})
+		return
+	}
+
+	if u.Role == "student" {
+		tx, txErr := a.db.Begin()
+		if txErr != nil {
+			fail(w, 500, "Could not start the feedback submission.")
+			return
+		}
+		defer tx.Rollback()
+		id, txErr := tx.InsertID(`
+			INSERT INTO feedback_resolution_records (
+				project_id, created_by, source, received_date, comment_summary,
+				priority, owner, response_plan, status, due_date, evidence_link,
+				resolution_note, created_at, updated_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`, in.ProjectID, u.ID, in.Source, in.ReceivedDate, in.CommentSummary,
+			in.Priority, in.Owner, in.ResponsePlan, in.Status, in.DueDate,
+			in.EvidenceLink, in.ResolutionNote, now, now)
+		if txErr != nil {
+			fail(w, 500, "Could not save feedback.")
+			return
+		}
+		message := "Student submitted Feedback Resolution Tracker: " + in.CommentSummary
+		if len([]rune(message)) > 220 {
+			message = string([]rune(message)[:217]) + "..."
+		}
+		if txErr = insertWorkspaceNotification(tx, teacherID, in.ProjectID, "feedback-resolution", message); txErr != nil {
+			fail(w, 500, "Feedback was not submitted because the supervisor notification could not be saved.")
+			return
+		}
+		if txErr = tx.Commit(); txErr != nil {
+			fail(w, 500, "Could not complete the feedback submission.")
+			return
+		}
+		reply(w, 201, map[string]any{"id": id, "message": "Feedback submitted and supervisor notified."})
 		return
 	}
 

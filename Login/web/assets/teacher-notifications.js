@@ -50,7 +50,7 @@
         // (same-hash clicks do not emit hashchange).
         window.RBToolReviewPanel?.open();
       }
-      if (location.hash === link.hash && !editor.open) refresh().catch(error => notice(error.message, true));
+      if (location.hash === link.hash && !editor.open) route().catch(error => notice(error.message, true));
     });
     const close = document.createElement('button'); close.type = 'button';
     close.textContent = '×'; close.setAttribute('aria-label', 'Dismiss notification');
@@ -95,7 +95,7 @@
     const link = document.createElement('a');
     link.className = 'rb-reminder-link'; link.href = '#requests'; link.textContent = 'Review requests →';
     link.addEventListener('click', () => {
-      if (location.hash === '#requests' && !editor.open) refresh().catch(error => notice(error.message, true));
+      if (location.hash === '#requests' && !editor.open) route().catch(error => notice(error.message, true));
     });
     copy.append(title, detail); reminder.append(copy, link);
   }
@@ -136,7 +136,7 @@
       const items = await response.json();
       if (!Array.isArray(items)) throw new Error('Invalid notification response');
       update(items);
-      banner.textContent = 'Live updates · checks every 10 seconds';
+      banner.textContent = 'Live updates · checks every 30 seconds';
     } catch (_) {
       banner.textContent = 'Updates paused · reconnecting automatically';
     } finally {
@@ -169,12 +169,12 @@
     feed = document.createElement('div'); feed.className = 'rb-live-feed';
     feed.setAttribute('role', 'status'); feed.setAttribute('aria-live', 'polite');
     document.body.append(feed);
-    poll(); timer = setInterval(poll, 10000);
+    poll(); timer = setInterval(poll, 30000);
     window.addEventListener('online', poll);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     window.addEventListener('pagehide', () => { stopped = true; clearInterval(timer); });
     window.addEventListener('pageshow', event => {
-      if (event.persisted) { stopped = false; timer = setInterval(poll, 10000); poll(); }
+      if (event.persisted) { stopped = false; timer = setInterval(poll, 30000); poll(); }
     });
   }
   setup();

@@ -792,9 +792,14 @@ func notificationRoute(role, kind, targetType string, targetID, projectID int64)
 			return "#projects/" + strconv.FormatInt(projectID, 10) + "/submission"
 		}
 		return "#files"
-	case "feedback", "review", "supervisor_tool_review":
+	case "feedback", "review":
 		if role == "teacher" {
 			return "#review"
+		}
+		return "#feedback-resolution"
+	case "supervisor_tool_review":
+		if role == "teacher" && projectID > 0 {
+			return "#projects/" + strconv.FormatInt(projectID, 10) + "/feedback"
 		}
 		return "#feedback-resolution"
 	case "request":
@@ -807,11 +812,25 @@ func notificationRoute(role, kind, targetType string, targetID, projectID int64)
 	case "dataset-registry":
 		return "#research-tool-reviews/dataset-registry"
 	case "research-budget":
-		return "#research-tool-reviews/research-budget"
-	case "experiment-reproducibility":
-		return "#research-tool-reviews/experiment-reproducibility"
+		if role == "teacher" && projectID > 0 {
+			return "#projects/" + strconv.FormatInt(projectID, 10) + "/budget_requests"
+		}
+		return "#research-budget"
+	case "experiment_review", "experiment-reproducibility":
+		if role == "teacher" && projectID > 0 {
+			return "#projects/" + strconv.FormatInt(projectID, 10) + "/experiment"
+		}
+		return "#experiment-reproducibility"
 	case "feedback-resolution":
+		if role == "teacher" && projectID > 0 {
+			return "#projects/" + strconv.FormatInt(projectID, 10) + "/feedback"
+		}
 		return "#feedback-resolution"
+	case "risk-decision-log":
+		if role == "teacher" {
+			return "#tools/logs"
+		}
+		return "#risk-decision-log"
 	default:
 		if role == "teacher" && projectID > 0 {
 			return "#projects/" + strconv.FormatInt(projectID, 10) + "/team"

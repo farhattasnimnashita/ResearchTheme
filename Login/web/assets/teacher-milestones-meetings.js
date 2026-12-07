@@ -185,7 +185,7 @@
     let action;
     if (m.review_status === "pending_review") {
       action = '<form class="wm-decision" data-wm-form="review"><h3>Your decision</h3><label class="field">Approval comment (optional)<input name="approve_note" maxlength="300" placeholder="e.g. Clear and complete"></label><button class="button" type="submit" name="decision" value="approve">✓ Approve submission</button>' +
-        '<hr><label class="field">Correction reason (required for revisions, up to 300 characters)<textarea name="reason" maxlength="300" rows="3" placeholder="Say briefly what the team must fix. Use Files &amp; Feedback for detailed comments."></textarea></label><button class="button secondary danger" type="submit" name="decision" value="revision">↺ Request revision</button></form>';
+        '<hr><label class="field">Correction reason (required for revisions, up to 300 characters)<textarea name="reason" maxlength="300" rows="3" placeholder="Say briefly what the team must fix. Use the Feedback tool for detailed comments."></textarea></label><button class="button secondary danger" type="submit" name="decision" value="revision">↺ Request revision</button></form>';
     } else if (m.review_status === "approved") {
       action = '<p class="role-note">Approved' + (m.reviewed_by ? " by " + h(m.reviewed_by) : "") + " on " + h(when(m.reviewed_at)) + ".</p>";
     } else if (m.review_status === "revision_requested") {
@@ -201,7 +201,7 @@
       '<dl class="wm-facts"><div><dt>Team</dt><dd>' + members + "</dd></div><div><dt>Stage</dt><dd>" + h(m.stage === "Custom Stage" ? (m.custom_stage_name || "Custom stage") : (m.stage || "—")) + "</dd></div><div><dt>Deadline</dt><dd>" + h(day(m.due_at)) + " " + pill(due.text, due.tone) + "</dd></div><div><dt>Student work</dt><dd>" + pill(work[0], work[1]) + "</dd></div><div><dt>Added by</dt><dd>" + h(m.author) + "</dd></div></dl>" +
       '<div class="wm-progress big"><span class="mini">Team progress</span>' + bar(m.progress) + "<strong>" + pct(m.progress) + "%</strong></div>" +
       (latest ? "<h3>Latest evidence</h3>" + evidenceHTML(m, latest.evidence) : "") +
-      '<p class="mini">Detailed feedback and discussion live in <a href="#projects/' + m.project_id + '/files">Files &amp; Feedback</a>.</p>' + editButton + action + deadline + "<h3>Submission &amp; review history</h3>" + history + "</aside>";
+      '<p class="mini">Detailed comments and supervisor guidance are available in <a href="#projects/' + m.project_id + '/feedback">Feedback</a>.</p>' + editButton + action + deadline + "<h3>Submission &amp; review history</h3>" + history + "</aside>";
   }
 
   function renderMilestones() {

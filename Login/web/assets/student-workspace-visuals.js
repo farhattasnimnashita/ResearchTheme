@@ -21,6 +21,8 @@
   let meetings = [];
   let files = [];
   let filesByProject = {};
+  let calendarEvents = [];
+  let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let open = 0;
 
   const WORK = {not_started:'Not started', in_progress:'In progress', submitted:'Submitted'};
@@ -108,13 +110,54 @@
       if (card) { card.classList.add('rb-notification-target'); card.scrollIntoView({behavior:'smooth',block:'center'}); }
     }
   }
+
+  function renderStudentCalendar() {
+    const host = $('#student-meeting-calendar');
+    if (!host) return;
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const first = new Date(year, month, 1);
+    const days = new Date(year, month + 1, 0).getDate();
+    const offset = first.getDay();
+    const monthLabel = calendarMonth.toLocaleDateString([], { month: 'long', year: 'numeric' });
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const keyFor = (date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    const eventsByDay = new Map();
+    const monthEvents = calendarEvents.filter(event => {
+      const date = new Date(Number(event.start_at || 0) * 1000);
+      if (!Number.isFinite(date.getTime()) || !Number(event.start_at)) return false;
+      if (date.getFullYear() !== year || date.getMonth() !== month) return false;
+      const key = keyFor(date);
+      if (!eventsByDay.has(key)) eventsByDay.set(key, []);
+      eventsByDay.get(key).push(event);
+      return true;
+    }).sort((a,b) => Number(a.start_at)-Number(b.start_at));
+    const todayKey = keyFor(new Date());
+    let cells = dayNames.map(name => `<div class="rb-student-calendar-weekday">${name}</div>`).join('');
+    for (let i=0; i<offset; i++) cells += '<div class="rb-student-calendar-day is-empty" aria-hidden="true"></div>';
+    for (let day=1; day<=days; day++) {
+      const key = keyFor(new Date(year, month, day));
+      const dayEvents = eventsByDay.get(key) || [];
+      cells += `<div class="rb-student-calendar-day${key===todayKey?' is-today':''}${dayEvents.length?' has-events':''}"><span class="rb-student-calendar-date">${day}</span>${dayEvents.slice(0,2).map(event => `<a class="rb-student-calendar-event ${event.kind==='meeting'?'is-meeting':'is-deadline'}" href="${esc(event.route || '#meetings') }" title="${esc(event.title)} · ${esc(event.project)}">${esc(event.title)}</a>`).join('')}${dayEvents.length>2?`<small class="rb-student-calendar-more">+${dayEvents.length-2} more</small>`:''}</div>`;
+    }
+    const remainder = (7 - ((offset + days) % 7)) % 7;
+    for (let i=0; i<remainder; i++) cells += '<div class="rb-student-calendar-day is-empty" aria-hidden="true"></div>';
+    const upcoming = monthEvents.length ? monthEvents.map(event => {
+      const date = new Date(Number(event.start_at) * 1000);
+      const label = date.toLocaleString([], { dateStyle:'medium', timeStyle:'short' });
+      const kind = event.kind === 'meeting' ? 'Meeting' : 'Research deadline';
+      return `<a class="rb-student-calendar-agenda-item" href="${esc(event.route || '#meetings')}"><span class="rb-student-calendar-agenda-date">${esc(label)}</span><strong>${esc(event.title)}</strong><small>${esc(kind)} · ${esc(event.project || 'Research project')} · ${esc(event.status || 'Scheduled')}</small></a>`;
+    }).join('') : '<p class="rb-empty-illustration">No meetings or active deadlines in this month.</p>';
+    host.innerHTML = `<div class="rb-student-calendar-toolbar"><div><h3>${esc(monthLabel)}</h3><p>${monthEvents.length} event${monthEvents.length===1?'':'s'} this month</p></div><div class="rb-student-calendar-controls"><button type="button" class="rb-outline-link" data-student-cal-step="-1" aria-label="Previous month">‹</button><button type="button" class="rb-outline-link" data-student-cal-today>Today</button><button type="button" class="rb-outline-link" data-student-cal-step="1" aria-label="Next month">›</button></div></div><div class="rb-student-calendar-grid">${cells}</div><div class="rb-student-calendar-agenda"><h4>Monthly schedule</h4>${upcoming}</div>`;
+  }
+
   async function loadWorkspace() {
     const milestoneTarget = $('#milestone-list');
     try {
       const projects = await api('/api/projects');
       const projectList = Array.isArray(projects) ? projects : [];
       if (!projectList.length) {
-        projectID = 0; records = []; milestones = []; meetings = []; files = []; filesByProject = {}; renderMilestones(); renderMeetings();
+        projectID = 0; records = []; milestones = []; meetings = []; files = []; filesByProject = {}; calendarEvents = []; renderMilestones(); renderMeetings(); renderStudentCalendar();
         $('#milestone-status').textContent = 'No project selected';
         return;
       }
@@ -123,7 +166,7 @@
       const project = projectList.find(p => p.supervision_status === 'accepted' || p.status === 'approved') || projectList[0];
       projectID = Number(project.id);
       filesByProject = {};
-      const [rec, meetingSets, milestoneSets] = await Promise.all([
+      const [rec, meetingSets, milestoneSets, calendar] = await Promise.all([
         api(`/api/workspace/${projectID}/records`),
         Promise.all(projectList.map(async p => {
           const data = await api(`/api/meetings?project_id=${Number(p.id)}`);
@@ -136,13 +179,16 @@
           ]);
           filesByProject[Number(p.id)] = Array.isArray(projectFiles) ? projectFiles : [];
           return (data.milestones || []).map(m => ({...m, project_title:p.title, project_id:Number(p.id)}));
-        }))
+        })),
+        api('/api/calendar').catch(() => [])
       ]);
       records = rec.map(r => ({...r, project_title:project.title, project_id:projectID})); milestones = milestoneSets.flat(); meetings = meetingSets.flat(); files = filesByProject[projectID] || [];
-      renderMilestones(); renderMeetings();
+      calendarEvents = Array.isArray(calendar) ? calendar : [];
+      renderMilestones(); renderMeetings(); renderStudentCalendar();
     } catch (error) {
       if (milestoneTarget) milestoneTarget.innerHTML = `<div class="rb-empty-illustration"><span>!</span><strong>Workspace unavailable</strong><p>${esc(error.message)}</p></div>`;
       $('#meeting-list').innerHTML = `<div class="rb-empty-illustration"><strong>Meetings unavailable</strong><p>${esc(error.message)}</p></div>`;
+      const calendarHost = $('#student-meeting-calendar'); if (calendarHost) calendarHost.innerHTML = `<p class="rb-empty-illustration">Calendar unavailable: ${esc(error.message)}</p>`;
       $('#milestone-status').textContent = 'Could not connect';
     }
   }
@@ -193,7 +239,13 @@
       try { await post(`/api/milestones/${f.dataset.msSubmit}/submit`, {note:String(data.get('note') || '').trim(), evidence}); open = 0; await loadWorkspace(); } catch (error) { alert(error.message); }
     });
   }
-  const mlist = $('#meeting-list');
+  const calendarHost = $('#student-meeting-calendar');
+  if (calendarHost) calendarHost.addEventListener('click', event => {
+    const step = event.target.closest('[data-student-cal-step]');
+    if (step) { calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + Number(step.dataset.studentCalStep), 1); renderStudentCalendar(); return; }
+    if (event.target.closest('[data-student-cal-today]')) { const now = new Date(); calendarMonth = new Date(now.getFullYear(), now.getMonth(), 1); renderStudentCalendar(); }
+  });
+    const mlist = $('#meeting-list');
   if (mlist) {
     mlist.addEventListener('submit', async event => {
       const form = event.target.closest('form[data-mt-note]');

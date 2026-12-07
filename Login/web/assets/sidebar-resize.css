@@ -1,0 +1,60 @@
+/* Accessible, draggable sidebar sizing for both ResearchBridge dashboards. */
+:root { --rb-student-sidebar-width: 240px; --rb-teacher-sidebar-width: 270px; }
+body:not(.teacher-design) .sidebar {
+  width: var(--rb-student-sidebar-width) !important;
+  box-sizing: border-box;
+}
+body:not(.teacher-design) main {
+  margin-left: var(--rb-student-sidebar-width) !important;
+}
+body.teacher-design .research-sidebar {
+  width: var(--rb-teacher-sidebar-width) !important;
+  box-sizing: border-box;
+}
+body.teacher-design .research-main {
+  margin-left: var(--rb-teacher-sidebar-width) !important;
+}
+body.teacher-design.sidebar-collapsed .research-sidebar { width: 76px !important; }
+body.teacher-design.sidebar-collapsed .research-main { margin-left: 76px !important; }
+.rb-sidebar-resize-handle {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  right: -4px;
+  width: 9px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+.rb-sidebar-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background .15s ease, width .15s ease;
+}
+.rb-sidebar-resize-handle:hover::after,
+.rb-sidebar-resize-handle:focus-visible::after,
+.rb-sidebar-resize-handle.is-dragging::after {
+  width: 3px;
+  background: #46a9d7;
+}
+.rb-sidebar-resize-handle:focus-visible { outline: 2px solid #46a9d7; outline-offset: -2px; }
+body.rb-sidebar-resizing, body.rb-sidebar-resizing * { cursor: col-resize !important; user-select: none !important; }
+@media (max-width: 800px) {
+  body:not(.teacher-design) .sidebar { width: 100% !important; }
+  body:not(.teacher-design) main { margin-left: 0 !important; }
+}
+@media (max-width: 760px) {
+  body.teacher-design .research-sidebar { width: auto !important; }
+  body.teacher-design .research-main { margin-left: 0 !important; }
+  .rb-sidebar-resize-handle { display: none !important; }
+}

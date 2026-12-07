@@ -56,7 +56,19 @@
             }
         });
 
-        document.body.appendChild(button);
+        const headerActions = document.querySelector(".header-actions");
+        const notificationBell = headerActions?.querySelector(".bell-wrapper");
+
+        if (headerActions) {
+            if (notificationBell) {
+                headerActions.insertBefore(button, notificationBell);
+            } else {
+                headerActions.appendChild(button);
+            }
+        } else {
+            // Safe fallback for pages that do not use the Student Dashboard header.
+            document.body.appendChild(button);
+        }
     }
 
     if (document.readyState === "loading") {

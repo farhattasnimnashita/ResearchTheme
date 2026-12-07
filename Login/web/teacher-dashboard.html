@@ -7,16 +7,17 @@
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>Teacher Dashboard | ResearchBridge</title>
  <meta name="description" content="A shared workspace for research supervision, feedback and collaboration.">
- <link rel="stylesheet" href="/assets/teacher-dashboard.css?v=20261207-view-logs2">
+ <link rel="stylesheet" href="/assets/teacher-dashboard.css?v=20261207-multi-project1">
  <link rel="stylesheet" href="/assets/advanced-research.css?v=20261128-teacher">
  <link rel="stylesheet" href="/assets/dashboard-ux.css?v=20261119-ux1">
  <link rel="stylesheet" href="/assets/theme.css">
  <link rel="stylesheet" href="/assets/teacher-layout.css?v=20261119-ux1">
- <script src="/assets/theme.js"></script>
+ <script src="/assets/theme.js?v=20261207-theme-toolbar2"></script>
 <script src="/assets/dashboard-ux.js?v=20261119-ux1" defer></script>
-<script src="/assets/teacher-dashboard.js?v=20261207-sync2" defer></script>
+<script src="/assets/teacher-dashboard.js?v=20261207-no-periodic-refresh-lazy-workspace2" defer></script>
+<script src="/assets/teacher-experiment-review.js?v=20261207-experiment-review1" defer></script>
+<script src="/assets/teacher-feedback-resolution-review.js?v=20261207-feedback-review2" defer></script>
 <script src="/assets/advanced-research.js?v=20261130-teacher-fix" defer></script>
-<script src="/assets/teacher-ethics-review.js?v=20261206-workflow-fix" defer></script>
 <script src="/assets/teacher-tool-reviews.js?v=20261207-view-logs2" defer></script>
 
 <link rel="stylesheet" href="/assets/responsive.css">
@@ -24,11 +25,12 @@
  <link rel="stylesheet" href="/assets/teacher-visual.css?v=20261020-supervision-links2">
  <link rel="stylesheet" href="/assets/teacher-theme-update.css?v=20261021">
  <link rel="stylesheet" href="/assets/teacher-notifications.css?v=20261026-reminder">
- <script defer src="/assets/teacher-notifications.js?v=20261207-sync2"></script>
+ <script defer src="/assets/teacher-notifications.js?v=20261207-poll30s1"></script>
 <link rel="stylesheet" href="/assets/supervision-capacity.css?v=20261023">
 <link rel="stylesheet" href="/assets/teacher-milestones-meetings.css?v=20261206-wm1">
 <script defer src="/assets/teacher-milestones-meetings.js?v=20261207-sync2"></script>
- <link rel="stylesheet" href="/assets/dashboard-theme-fixes.css?v=20261207-multi-project1">
+ <link rel="stylesheet" href="/assets/dashboard-theme-fixes.css?v=20261207-theme-toolbar2">
+ <link rel="stylesheet" href="/assets/sidebar-resize.css?v=20261207-resize1">
 </head>
 <body class="research-app teacher-design">
  <aside class="research-sidebar">
@@ -44,7 +46,6 @@
    <a href="#proposals" data-page="proposals"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8M8 17h5"/></svg><span>Proposal Review</span></a>
    <a href="#tools/milestone" data-tool="milestone"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V3m0 1h14l-3 4 3 4H5"/></svg><span>Milestones</span></a>
    <a href="#tools/meeting" data-tool="meeting"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2"/></svg><span>Meetings</span></a>
-   <a href="#tools/files" data-tool="files"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7V5h6l2 2h10v13H3zM8 12h8m-8 4h5"/></svg><span>Files & Feedback</span></a>
    <a href="#profile" data-page="profile"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>My Profile</span></a>
   </nav>
   <details class="more-tools"><summary>Additional research tools</summary><nav id="tools-nav" aria-label="More supervision tools"></nav></details>
@@ -52,8 +53,7 @@
   <div class="sidebar-end"><p id="sidebar-user"></p><strong>Guide ideas. Inspire discovery.</strong><p class="subtle">Help your teams take the next step in research.</p><a id="student-back" href="/dashboard/student" hidden>← Student dashboard</a></div>
  </aside>
  <main class="research-main">
-  <header class="research-top"><div class="page-heading"><p class="eyebrow">YOUR RESEARCH WORKSPACE</p><h1 id="page-title">Teacher Dashboard</h1><span id="breadcrumb" hidden></span></div><div class="session-actions"><button type="button" class="dashboard-back" data-go-back aria-label="Go to the previous page">← Back</button><a class="top-notification" href="#review" aria-label="Teacher notifications" title="Notifications"><svg class="rb-bell-3d" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true" focusable="false"><defs><linearGradient id="rb-bell-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff7ba"/><stop offset=".45" stop-color="#ffc747"/><stop offset="1" stop-color="#b86a0a"/></linearGradient></defs><ellipse cx="33" cy="56" rx="19" ry="4" fill="#442200" opacity=".16"/><circle cx="32" cy="10" r="5" fill="#b97914"/><circle cx="32" cy="47" r="8" fill="#b67212"/><circle cx="30" cy="46" r="5" fill="#ffe18a"/><path d="M12 43c5-5 5-10 5-17a15 15 0 0 1 30 0c0 7 0 12 5 17l2 4H10z" fill="url(#rb-bell-gold)" stroke="#c58720" stroke-width="1.5"/><path d="M23 27c0-8 3-12 8-13" fill="none" stroke="#fff9d5" stroke-width="4" stroke-linecap="round"/><path d="M13 44h38" stroke="#ffe799" stroke-width="3" stroke-linecap="round"/></svg><span id="teacher-notification-count" hidden></span></a><span id="header-user"></span><button class="button secondary" data-logout>Log out</button></div></header>
-  <button class="floating-theme" data-theme-toggle aria-label="Switch to dark mode">☾ Dark mode</button>
+  <header class="research-top"><div class="page-heading"><p class="eyebrow">YOUR RESEARCH WORKSPACE</p><h1 id="page-title">Teacher Dashboard</h1><span id="breadcrumb" hidden></span></div><div class="session-actions"><button type="button" class="dashboard-back" data-go-back aria-label="Go to the previous page">← Back</button><button type="button" class="floating-theme" data-theme-toggle aria-label="Switch to dark mode">☾ Dark mode</button><a class="top-notification" href="#review" aria-label="Teacher notifications" title="Notifications"><svg class="rb-bell-3d" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true" focusable="false"><defs><linearGradient id="rb-bell-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff7ba"/><stop offset=".45" stop-color="#ffc747"/><stop offset="1" stop-color="#b86a0a"/></linearGradient></defs><ellipse cx="33" cy="56" rx="19" ry="4" fill="#442200" opacity=".16"/><circle cx="32" cy="10" r="5" fill="#b97914"/><circle cx="32" cy="47" r="8" fill="#b67212"/><circle cx="30" cy="46" r="5" fill="#ffe18a"/><path d="M12 43c5-5 5-10 5-17a15 15 0 0 1 30 0c0 7 0 12 5 17l2 4H10z" fill="url(#rb-bell-gold)" stroke="#c58720" stroke-width="1.5"/><path d="M23 27c0-8 3-12 8-13" fill="none" stroke="#fff9d5" stroke-width="4" stroke-linecap="round"/><path d="M13 44h38" stroke="#ffe799" stroke-width="3" stroke-linecap="round"/></svg><span id="teacher-notification-count" hidden></span></a><span id="header-user"></span><button class="button secondary" data-logout>Log out</button></div></header>
   <div id="app-status" class="status" role="status" aria-live="polite"></div>
   <div id="research-content"><p class="loading">Loading your research workspace…</p></div>
  </main>
@@ -127,5 +127,6 @@
 
 <link rel="stylesheet" href="/assets/researchbridge-ai.css?v=20261206">
 <script src="/assets/researchbridge-ai.js?v=20261206" defer></script>
+ <script src="/assets/sidebar-resize.js?v=20261207-resize1" defer></script>
 </body>
 </html>

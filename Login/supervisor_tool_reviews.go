@@ -115,6 +115,19 @@ func (a *App) supervisorToolReviews(w http.ResponseWriter, r *http.Request) {
 			fail(w, 500, "Could not save supervisor review.")
 			return
 		}
+		if in.Feature == "experiment-reproducibility" {
+			result, updateErr := tx.Exec(`UPDATE experiment_reproducibility_records
+				SET supervisor_review_status=?, supervisor_reviewed_at=?, updated_at=?
+				WHERE id=? AND project_id=? AND supervisor_review_status='Pending'`, in.Status, now, now, in.RecordID, in.ProjectID)
+			if updateErr != nil {
+				fail(w, 500, "Could not update the experiment review status.")
+				return
+			}
+			if changed, _ := result.RowsAffected(); changed == 0 {
+				fail(w, 409, "This experiment is no longer waiting for supervisor review.")
+				return
+			}
+		}
 		if (in.Feature == "research-budget" || in.Feature == "dataset-registry") &&
 			(in.Status == "Approved" || in.Status == "Rejected" || in.Status == "Changes Requested") {
 			var raw string

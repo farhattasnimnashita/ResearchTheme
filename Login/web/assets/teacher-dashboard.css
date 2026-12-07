@@ -195,3 +195,21 @@ body.sidebar-collapsed .research-main {
 .student-log-details summary{cursor:pointer;color:var(--accent);font-weight:700}
 .student-log-details pre{max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
 @media(max-width:700px){.student-logs-filters .grid-two{grid-template-columns:1fr}.student-log-card .card-top{flex-direction:column}}
+
+
+/* Show every assigned project as an individual card on the Teacher overview. */
+body.teacher-design .teacher-projects-heading {
+  display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:16px;
+}
+body.teacher-design .teacher-projects-heading h2 { margin-bottom:6px !important; }
+body.teacher-design .teacher-projects-heading p { margin:0; max-width:620px; }
+body.teacher-design .teacher-assigned-project-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:14px;
+}
+body.teacher-design .teacher-assigned-project-grid .project-card { min-width:0; margin:0; padding:18px; }
+body.teacher-design .teacher-assigned-project-grid .project-card .card-top { flex-wrap:wrap; gap:10px; }
+body.teacher-design .teacher-assigned-project-grid .project-card h3 { overflow-wrap:anywhere; }
+@media(max-width:620px) {
+  body.teacher-design .teacher-projects-heading { flex-direction:column; }
+  body.teacher-design .teacher-assigned-project-grid { grid-template-columns:1fr; }
+}

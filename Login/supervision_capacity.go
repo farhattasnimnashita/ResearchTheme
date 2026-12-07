@@ -102,12 +102,30 @@ func checkApprovalCapacity(tx *Transaction, teacherID, projectID int64) error {
 	if err != nil {
 		return err
 	}
-	var size int
-	err = tx.QueryRow(`SELECT COUNT(*) FROM users WHERE id=(SELECT student_id FROM projects WHERE id=?) OR id IN(SELECT user_id FROM team_members WHERE project_id=?)`, projectID, projectID).Scan(&size)
+	// Only reserve capacity for students who are not already in another
+	// accepted project supervised by this teacher. A student may participate
+	// in several projects; their headcount is unique per supervisor.
+	var additionalStudents int
+	err = tx.QueryRow(`
+		SELECT COUNT(DISTINCT incoming.uid)
+		FROM (
+			SELECT student_id AS uid FROM projects WHERE id=?
+			UNION SELECT user_id AS uid FROM team_members WHERE project_id=?
+		) incoming
+		WHERE NOT EXISTS (
+			SELECT 1 FROM projects existing
+			WHERE existing.teacher_id=? AND existing.id<>?
+			  AND (existing.status='approved' OR COALESCE(existing.supervision_status,'none')='accepted')
+			  AND (existing.student_id=incoming.uid OR EXISTS (
+				SELECT 1 FROM team_members member
+				WHERE member.project_id=existing.id AND member.user_id=incoming.uid
+			  ))
+		)
+	`, projectID, projectID, teacherID, projectID).Scan(&additionalStudents)
 	if err != nil {
 		return err
 	}
-	if c.UsedTeams+1 > c.MaxTeams || c.UsedStudents+size > c.MaxStudents {
+	if c.UsedTeams+1 > c.MaxTeams || c.UsedStudents+additionalStudents > c.MaxStudents {
 		return errors.New("Not enough supervision capacity for this team. Update your capacity in Profile or decline the request.")
 	}
 	return nil
