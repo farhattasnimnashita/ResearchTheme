@@ -283,6 +283,14 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 		}
 		in.Fields[key] = value
 	}
+	var assignedTeacherID int64
+	requiresApprovalNotification := feature == "dataset-registry" || feature == "research-budget"
+	if requiresApprovalNotification && u.Role == "student" {
+		if err := a.db.QueryRow("SELECT COALESCE(teacher_id,0) FROM projects WHERE id=?", in.ProjectID).Scan(&assignedTeacherID); err != nil || assignedTeacherID <= 0 {
+			fail(w, 409, "Assign a supervisor to this project before submitting a dataset or budget request for review.")
+			return
+		}
+	}
 	if feature == "authorship-agreement" {
 		if u.Role != "student" {
 			fail(w, 403, "Only a student team member can submit their own contribution.")
@@ -468,31 +476,62 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 			in.Fields["approval_status"] = "Pending"
 		}
 		if feature == "research-budget" && !budgetReview {
-			if creator != u.ID {
+			if u.Role != "student" || creator != u.ID {
 				fail(w, 403, "You can edit only your own budget request.")
 				return
 			}
 			var raw string
 			existing := map[string]string{}
-			if err := a.db.QueryRow("SELECT fields_json FROM research_tool_records WHERE id=?", in.ID).Scan(&raw); err != nil || json.Unmarshal([]byte(raw), &existing) != nil || existing["approval_status"] != "Pending" {
-				fail(w, 403, "Only pending budget requests can be edited.")
+			if err := a.db.QueryRow("SELECT fields_json FROM research_tool_records WHERE id=?", in.ID).Scan(&raw); err != nil || json.Unmarshal([]byte(raw), &existing) != nil || (existing["approval_status"] != "Pending" && existing["approval_status"] != "Changes Requested") {
+				fail(w, 403, "Only pending or changes-requested budget requests can be edited and resubmitted.")
 				return
 			}
+			in.Fields["approval_status"] = "Pending"
+			in.Fields["requested_by"] = u.Name
 		}
 		if budgetReview || datasetReview {
 			status := strings.TrimSpace(in.Fields["approval_status"])
 			var originalRaw string
 			if err := a.db.QueryRow("SELECT fields_json FROM research_tool_records WHERE id=?", in.ID).Scan(&originalRaw); err != nil || json.Unmarshal([]byte(originalRaw), &in.Fields) != nil {
-				fail(w, 500, "Could not load the original budget request.")
+				fail(w, 500, "Could not load the original approval request.")
 				return
 			}
 			in.Fields["approval_status"] = status
 			title = strings.TrimSpace(in.Fields["title"])
-			encoded, err = json.Marshal(in.Fields)
-			if err != nil {
-				fail(w, 500, "Could not save the review decision.")
+		}
+		// Re-encode after applying server-controlled approval status. This is
+		// important for a Changes Requested → Pending student resubmission.
+		encoded, err = json.Marshal(in.Fields)
+		if err != nil {
+			fail(w, 500, "Could not encode the updated research record.")
+			return
+		}
+		if u.Role == "student" && requiresApprovalNotification {
+			tx, txErr := a.db.Begin()
+			if txErr != nil {
+				fail(w, 500, "Could not start the resubmission.")
 				return
 			}
+			defer tx.Rollback()
+			if _, txErr = tx.Exec(`UPDATE research_tool_records SET title=?, fields_json=?, updated_at=? WHERE id=? AND project_id=? AND feature_key=?`, title, string(encoded), now, in.ID, in.ProjectID, feature); txErr != nil {
+				fail(w, 500, "Could not update the research record.")
+				return
+			}
+			label := "Dataset Registry"
+			if feature == "research-budget" {
+				label = "Research Budget Tracker"
+			}
+			message := "Student resubmitted " + label + " for supervisor review: " + title
+			if txErr = notifyProjectReviewParticipants(tx, in.ProjectID, feature, message, 0); txErr != nil {
+				fail(w, 500, "The record changed but review notifications could not be saved. Please retry.")
+				return
+			}
+			if txErr = tx.Commit(); txErr != nil {
+				fail(w, 500, "Could not complete the resubmission.")
+				return
+			}
+			reply(w, 200, map[string]any{"id": in.ID, "message": "Research record resubmitted for supervisor review. Student and teacher notifications have been created."})
+			return
 		}
 		_, err = a.db.Exec(`UPDATE research_tool_records SET title=?, fields_json=?, updated_at=? WHERE id=? AND project_id=? AND feature_key=?`, title, string(encoded), now, in.ID, in.ProjectID, feature)
 		if err != nil {
@@ -502,22 +541,40 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 		reply(w, 200, map[string]any{"id": in.ID, "message": "Research record updated."})
 		return
 	}
+	if u.Role == "student" && requiresApprovalNotification {
+		tx, txErr := a.db.Begin()
+		if txErr != nil {
+			fail(w, 500, "Could not start the submission.")
+			return
+		}
+		defer tx.Rollback()
+		id, txErr := tx.InsertID(`INSERT INTO research_tool_records(project_id, feature_key, title, fields_json, created_by, created_at, updated_at) VALUES(?,?,?,?,?,?,?)`, in.ProjectID, feature, title, string(encoded), u.ID, now, now)
+		if txErr != nil {
+			fail(w, 500, "Could not save the research record.")
+			return
+		}
+		label := "Dataset Registry"
+		if feature == "research-budget" {
+			label = "Research Budget Tracker"
+		}
+		message := "Student submitted " + label + " for supervisor review: " + title
+		if txErr = notifyProjectReviewParticipants(tx, in.ProjectID, feature, message, 0); txErr != nil {
+			fail(w, 500, "The record was not submitted because dashboard notifications could not be saved. Please retry.")
+			return
+		}
+		if txErr = tx.Commit(); txErr != nil {
+			fail(w, 500, "Could not complete the submission.")
+			return
+		}
+		reply(w, 201, map[string]any{"id": id, "message": "Research record submitted for supervisor review. Student and teacher notifications have been created."})
+		return
+	}
 	id, err := a.db.InsertID(`INSERT INTO research_tool_records(project_id, feature_key, title, fields_json, created_by, created_at, updated_at) VALUES(?,?,?,?,?,?,?)`, in.ProjectID, feature, title, string(encoded), u.ID, now, now)
 	if err != nil {
 		fail(w, 500, "Could not save the research record.")
 		return
 	}
-	if feature == "dataset-registry" || feature == "research-budget" {
-		var teacherID int64
-		if a.db.QueryRow("SELECT COALESCE(teacher_id,0) FROM projects WHERE id=?", in.ProjectID).Scan(&teacherID) == nil && teacherID > 0 {
-			label := "Dataset approval"
-			if feature == "research-budget" {
-				label = "Research budget approval"
-			}
-			notifyEthicsUser(a.db, teacherID, in.ProjectID, "supervisor_tool_review", label+" requested: "+title)
-		}
-	}
-	reply(w, 201, map[string]any{"id": id, "message": "Research record saved and sent for supervisor approval."})
+	reply(w, 201, map[string]any{"id": id, "message": "Research record saved successfully."})
 }
 
 func validateResearchToolFields(feature string, fields map[string]string) error {

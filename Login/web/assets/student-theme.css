@@ -1,0 +1,557 @@
+
+/* STUDENT DASHBOARD DARK MODE */
+
+html[data-theme="dark"] body {
+    background: #171116 !important;
+    color: #F5EAF0 !important;
+    --text: #F5EAF0;
+    --muted: #C8B8C0;
+    --border: #49313B;
+    --cream: #171116;
+    --maroon: #D4869D;
+}
+
+html[data-theme="dark"] body::before,
+html[data-theme="dark"] body::after {
+    display: none !important;
+}
+
+/* Main dashboard */
+
+html[data-theme="dark"] body main {
+    background: transparent;
+    color: #F5EAF0;
+}
+
+html[data-theme="dark"] body .dashboard-topbar {
+    color: #F5EAF0;
+}
+
+html[data-theme="dark"] body .eyebrow {
+    color: #D4869D;
+}
+
+/* Sidebar */
+
+html[data-theme="dark"] body .sidebar {
+    background-color: #21171D;
+    border-color: #49313B;
+}
+
+html[data-theme="dark"] body .sidebar nav a.active,
+html[data-theme="dark"] body .sidebar nav a:hover {
+    background: rgba(229,167,186,.20);
+    color: #FFFFFF;
+}
+
+/* All major cards */
+
+html[data-theme="dark"] body main :is(
+    .card,
+    .project-picker-card,
+    .profile-shell,
+    .profile-hero,
+    .profile-details,
+    .proposal-card,
+    .proposal-list-card,
+    .proposal-summary,
+    .proposal-context,
+    .research-feature-card,
+    .research-feature-form,
+    .research-record-list,
+    .ethics-panel,
+    .rb-workspace-heading,
+    .rb-milestone-overview,
+    .rb-milestone-card,
+    .rb-meeting-card,
+    .rb-meeting-request-card,
+    .rb-meeting-list-card,
+    .rb-final-hero,
+    .rb-final-eligibility,
+    .rb-final-decision,
+    .rb-final-form-section,
+    .rb-final-history,
+    .rb-final-version,
+    .rb-final-empty,
+    .rb-final-field,
+    .guide-heading,
+    .guide-quick,
+    .guide-step,
+    .guide-help
+) {
+    background: #281D24 !important;
+    color: #F5EAF0 !important;
+    border-color: #49313B !important;
+    box-shadow: none;
+}
+
+/* All headings */
+
+html[data-theme="dark"] body main :is(
+    h1,h2,h3,h4,h5,
+    .card h2,
+    .card h3
+) {
+    color: #F5EAF0;
+}
+
+/* Description */
+
+html[data-theme="dark"] body main :is(
+    p,small,label,
+    .description,
+    .muted,
+    .proposal-hint,
+    .guide-note,
+    .guide-action,
+    .rb-final-muted
+) {
+    color: #C8B8C0;
+}
+
+/* Input fields */
+
+html[data-theme="dark"] body main :is(
+    input:not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select
+) {
+    background: #30232B !important;
+    color: #F5EAF0 !important;
+    border-color: #49313B !important;
+}
+
+html[data-theme="dark"] body main input::placeholder,
+html[data-theme="dark"] body main textarea::placeholder {
+    color: #AA96A0;
+}
+
+html[data-theme="dark"] body select option {
+    background: #281D24;
+    color: #F5EAF0;
+}
+
+/* Tables */
+
+html[data-theme="dark"] body main table,
+html[data-theme="dark"] body main th,
+html[data-theme="dark"] body main td {
+    background: #281D24;
+    color: #F5EAF0;
+    border-color: #49313B;
+}
+
+/* Notification */
+
+html[data-theme="dark"] body .notification-panel {
+    background: #281D24;
+    color: #F5EAF0;
+    border-color: #49313B;
+}
+
+html[data-theme="dark"] body .notification-panel h3 {
+    color: #F5EAF0;
+}
+
+/* Links */
+
+html[data-theme="dark"] body main a:not(.button) {
+    color: #E5A7BA;
+}
+
+/* Keep welcome banner readable */
+
+html[data-theme="dark"] body #dashboard > .banner {
+    color: #FFFFFF;
+}
+
+/* Floating theme button */
+
+.floating-theme {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 9999;
+    border: 1px solid #D9B4C0;
+    border-radius: 25px;
+    background: #F7E9ED;
+    color: #68152B;
+    font: 600 13px system-ui;
+    padding: 11px 17px;
+    cursor: pointer;
+    box-shadow: 0 4px 20px #0002;
+}
+
+.floating-theme:hover {
+    transform: translateY(-2px);
+}
+
+html[data-theme="dark"] .floating-theme {
+    background: #30232B;
+    color: #F4B9CB;
+    border-color: #68404F;
+}
+
+/* =========================================
+   FIX: ALL STUDENT RESEARCH TOOLS DARK MODE
+   ========================================= */
+
+html[data-theme="dark"] body main :is(
+    .rt-intro,
+    .rt-form-card,
+    .rt-record-card,
+    .rt-visual-metric,
+    .rt-visual-panel,
+    .rt-dataset-overview,
+    .rt-dataset-card,
+    .rt-author-card,
+    .rt-workload-metric,
+    .rt-workload-member,
+    .rt-workload-distribution,
+    .rt-dialog,
+    .tracking-dialog,
+    .research-feature-header,
+    .research-guidance,
+    .research-feature-form,
+    .research-record-list,
+    .literature-paper-card,
+    .tracking-record-card,
+    .guide-heading,
+    .guide-quick,
+    .guide-step,
+    .guide-help
+) {
+    background: #1C2B38 !important;
+    color: #F8FAFC !important;
+    border-color: #536575 !important;
+    box-shadow: none !important;
+}
+
+/* Intro section */
+
+html[data-theme="dark"] body main .rt-intro {
+    background: #263747 !important;
+}
+
+html[data-theme="dark"] body main .rt-intro :is(
+    .rt-eyebrow,
+    .rt-description
+) {
+    color: #E0EAF2 !important;
+}
+
+/* Project selector */
+
+html[data-theme="dark"] body main .rt-project-row label,
+html[data-theme="dark"] body main .rt-project-hint {
+    color: #D6E0E8 !important;
+}
+
+html[data-theme="dark"] body main :is(
+    .rt-project-select,
+    .rt-search,
+    .rt-field input,
+    .rt-field select,
+    .rt-field textarea
+) {
+    background: #263747 !important;
+    color: #FFFFFF !important;
+    border-color: #64798B !important;
+}
+
+/* Metric cards */
+
+html[data-theme="dark"] body main .rt-visual-metric {
+    background: #1C2B38 !important;
+}
+
+html[data-theme="dark"] body main :is(
+    .rt-visual-metric-head,
+    .rt-visual-metric-label,
+    .rt-visual-metric-note,
+    .rt-workload-metric-label,
+    .rt-workload-metric small,
+    .rt-workload-task-list
+) {
+    color: #D6E0E8 !important;
+}
+
+html[data-theme="dark"] body main :is(
+    .rt-visual-metric-value,
+    .rt-workload-metric-value
+) {
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] body main .rt-visual-icon {
+    background: #49303D !important;
+    color: #FFD5E1 !important;
+}
+
+/* Risk Map and Decision Journal */
+
+html[data-theme="dark"] body main .rt-visual-panel {
+    background: #1C2B38 !important;
+    border-color: #536575 !important;
+}
+
+html[data-theme="dark"] body main .rt-visual-panel h3 {
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] body main :is(
+    .rt-visual-kicker,
+    .rt-risk-axis-label
+) {
+    color: #F0A6C0 !important;
+}
+
+html[data-theme="dark"] body main :is(
+    .rt-visual-description,
+    .rt-risk-column-label,
+    .rt-risk-row-label,
+    .rt-risk-legend span,
+    .rt-visual-empty
+) {
+    color: #D6E0E8 !important;
+}
+
+/* Keep heatmap cells colorful and readable */
+
+html[data-theme="dark"] body main .rt-risk-cell.is-low {
+    background: #DCEBDD !important;
+    color: #193B27 !important;
+}
+
+html[data-theme="dark"] body main .rt-risk-cell.is-medium {
+    background: #FFF0CC !important;
+    color: #62400C !important;
+}
+
+html[data-theme="dark"] body main .rt-risk-cell.is-high {
+    background: #F5D9DE !important;
+    color: #702332 !important;
+}
+
+/* Decision timeline */
+
+html[data-theme="dark"] body main .rt-decision-timeline-item {
+    border-left-color: #64798B !important;
+}
+
+html[data-theme="dark"] body main .rt-decision-timeline-item strong {
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] body main .rt-decision-timeline-item p {
+    color: #D6E0E8 !important;
+}
+
+html[data-theme="dark"] body main .rt-timeline-dot {
+    border-color: #1C2B38 !important;
+}
+
+/* Forms and field labels */
+
+html[data-theme="dark"] body main :is(
+    .rt-form-card h3,
+    .rt-list-header h3,
+    .rt-label,
+    .rt-field label,
+    .rt-hint,
+    .rt-checkbox-field label
+) {
+    color: #F0F3F7 !important;
+}
+
+/* Research record cards */
+
+html[data-theme="dark"] body main :is(
+    .rt-record-heading h3,
+    .rt-record-details dt,
+    .rt-record-details dd,
+    .rt-derived-summary,
+    .rt-derived-list,
+    .rt-empty,
+    .rt-source-meta
+) {
+    color: #E0EAF2 !important;
+}
+
+/* Literature Review, Feedback and Ethics */
+
+html[data-theme="dark"] body main :is(
+    .research-feature-header h2,
+    .research-feature-form h3,
+    .research-record-list h3,
+    .literature-paper-card h4,
+    .literature-paper-info p,
+    .literature-paper-authors,
+    .literature-paper-details-list dd,
+    .tracking-card-heading h3,
+    .tracking-detail p
+) {
+    color: #F0F3F7 !important;
+}
+
+html[data-theme="dark"] body main :is(
+    .literature-paper-meta,
+    .literature-paper-info,
+    .literature-paper-card details,
+    .tracking-card-heading
+) {
+    border-color: #536575 !important;
+}
+
+html[data-theme="dark"] body main :is(
+    .literature-paper-tag,
+    .literature-paper-count,
+    .rt-record-badge,
+    .rt-dataset-version,
+    .rt-author-status
+) {
+    background: #49303D !important;
+    color: #FFD5E1 !important;
+}
+
+/* Experiment and Feedback Tracker */
+
+html[data-theme="dark"] body main .tracking-record-card {
+    background: #1C2B38 !important;
+    border-color: #536575 !important;
+}
+
+html[data-theme="dark"] body main :is(
+    .tracking-detail strong,
+    .tracking-project-name,
+    .tracking-list-heading h3,
+    #experiment-message,
+    #feedback-message
+) {
+    color: #F0A6C0 !important;
+}
+
+html[data-theme="dark"] body main :is(
+    #experiment-empty,
+    #feedback-empty
+) {
+    background: #263747 !important;
+    color: #D6E0E8 !important;
+    border-color: #64798B !important;
+}
+
+/* Final Submission */
+
+html[data-theme="dark"] body main .rb-final-submission {
+    --final-ink: #F8FAFC;
+    --final-muted: #D6E0E8;
+    --final-border: #536575;
+    --final-soft: #263747;
+    color: #F8FAFC;
+}
+
+html[data-theme="dark"] body main .rb-final-submission :is(
+    .rb-final-project-meta > div,
+    .rb-final-stats > div,
+    .rb-final-file
+) {
+    background: #263747 !important;
+    border-color: #536575 !important;
+}
+
+html[data-theme="dark"] body main .rb-final-submission :is(
+    .rb-final-project-meta strong,
+    .rb-final-stats strong,
+    .rb-final-version h4,
+    .rb-final-field
+) {
+    color: #FFFFFF !important;
+}
+
+/* Dialogs */
+
+html[data-theme="dark"] body main :is(
+    .rt-dialog-heading,
+    .tracking-dialog-heading
+) {
+    background: #17232E !important;
+    border-color: #536575 !important;
+}
+
+html[data-theme="dark"] body main .rt-dialog-title {
+    color: #FFFFFF !important;
+}
+
+/* Thesis Guidelines */
+
+html[data-theme="dark"] body main :is(
+    .guide-step summary,
+    .guide-step-body,
+    .guide-action
+) {
+    background: #263747 !important;
+    color: #F0F3F7 !important;
+}
+
+/* Research cards and tables */
+
+html[data-theme="dark"] body main :is(
+    .research-data-table th,
+    .research-data-table td
+) {
+    background: #1C2B38 !important;
+    color: #E0EAF2 !important;
+    border-color: #536575 !important;
+}
+
+/* Focus accessibility */
+
+html[data-theme="dark"] body main :is(
+    input, textarea, select, button
+):focus-visible {
+    outline: 3px solid #F0A6C0 !important;
+    outline-offset: 2px;
+}
+
+/* =====================================
+   FIX: STUDENT DASHBOARD TOP HEADER
+   ===================================== */
+
+html[data-theme="dark"] body main header.dashboard-topbar
+.dashboard-title-block {
+    background: transparent !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* YOUR RESEARCH WORKSPACE */
+
+html[data-theme="dark"] body main
+.dashboard-title-block .eyebrow {
+    color: #F0A6C0 !important;
+    -webkit-text-fill-color: #F0A6C0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* Welcome, Labiba! */
+
+html[data-theme="dark"] body main
+.dashboard-title-block #student-welcome {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    font-weight: 750 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* Student Dashboard */
+
+html[data-theme="dark"] body main
+.dashboard-title-block #page-title {
+    color: #D6E0E8 !important;
+    -webkit-text-fill-color: #D6E0E8 !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}

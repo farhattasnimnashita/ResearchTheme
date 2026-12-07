@@ -11,6 +11,7 @@
             supervisor: "Supervisor",
             proposal: "My Proposal",
             milestones: "Milestones",
+            "final-submission": "Final Submission",
             files: "Files & Feedback",
             meetings: "Meetings",
             "research-search": "Advanced Research Portal",
@@ -518,6 +519,16 @@ if (studentLogoutButton) {
         return result;
     }
 
+    function studentNotificationLink(notification) {
+        const kind = String(notification?.kind || "");
+        if (kind === "ethics_review") return "#research-ethics";
+        if (kind === "dataset-registry") return "#dataset-registry";
+        if (kind === "research-budget") return "#research-budget";
+        if (kind === "experiment-reproducibility") return "#experiment-reproducibility";
+        if (kind === "feedback-resolution") return "#feedback-resolution-tracker";
+        return "";
+    }
+
     let loading = false;
 
     async function loadNotifications() {
@@ -566,14 +577,15 @@ if (studentLogoutButton) {
 
                 <h4>Recent Activity</h4>
 
-                ${updates.map(n => `
-                    <div class="bell-item">
+                ${updates.map(n => {
+                    const href = studentNotificationLink(n);
+                    return `
+                    <${href ? "a" : "div"} class="bell-item${href ? " bell-notification-link" : ""}" ${href ? `href="${href}"` : ""}>
                         <p>${escapeHTML(n.message)}</p>
-                        <small>
-                            ${new Date(n.created_at * 1000).toLocaleString()}
-                        </small>
-                    </div>
-                `).join("") || "<p>No recent activity.</p>"}
+                        <small>${new Date(n.created_at * 1000).toLocaleString()}</small>
+                        ${href ? '<span class="mini">Open related research tool →</span>' : ""}
+                    </${href ? "a" : "div"}>`;
+                }).join("") || "<p>No recent activity.</p>"}
             `;
 
             message.textContent = "";

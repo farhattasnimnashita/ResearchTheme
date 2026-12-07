@@ -1,9 +1,11 @@
 "use strict";
 (() => {
   const style = document.createElement("style");
-  style.textContent = `#rb-tool-review-launch{position:fixed;right:22px;bottom:22px;z-index:2147483000;background:#315b45;color:#fff;border:0;border-radius:999px;padding:13px 19px;font-weight:700;box-shadow:0 8px 28px #0002;cursor:pointer}
-#rb-tool-review-panel{position:fixed;inset:4vh 4vw;z-index:2147483001;background:var(--surface,#fff);color:var(--ink,#24352b);border:1px solid var(--line,#cbd8ce);border-radius:18px;box-shadow:0 0 0 100vmax rgba(5,15,25,.62),0 20px 70px #0006;padding:22px;overflow:auto;isolation:isolate}
-#rb-tool-review-panel[hidden]{display:none}
+  style.textContent = `#rb-tool-review-panel{position:fixed;inset:22px 22px 22px 300px;z-index:1200;background:var(--surface,#fff);color:var(--ink,#24352b);border:1px solid var(--line,#cbd8ce);border-radius:18px;box-shadow:0 12px 42px rgba(5,15,25,.28);padding:22px;overflow:auto;isolation:isolate;opacity:1}
+#rb-tool-review-panel[hidden]{display:none!important}
+body.sidebar-collapsed #rb-tool-review-panel{left:96px}
+@media(max-width:1024px){#rb-tool-review-panel{inset:10px;z-index:1200;padding:16px}}
+@media(max-width:600px){#rb-tool-review-panel{inset:6px;padding:12px;border-radius:12px}}
 #rb-tool-review-panel h2,#rb-tool-review-panel h3,#rb-tool-review-panel p,#rb-tool-review-panel pre,#rb-tool-review-panel strong{color:var(--ink,#24352b)}
 .rb-review-top{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-22px;background:var(--surface,#fff);padding:8px 0;z-index:2;border-bottom:1px solid var(--line,#d8e1da)}
 .rb-review-card{border:1px solid var(--line,#d8e1da);background:var(--soft,transparent);border-radius:13px;padding:16px;margin:13px 0}
@@ -17,9 +19,8 @@
 .rb-review-card button:disabled{opacity:.6;cursor:default}
 .rb-review-muted,#rb-tool-review-panel .rb-review-muted{color:var(--muted,#647568);font-size:.9rem}`;
   document.head.appendChild(style);
-  const launch=document.createElement("button"); launch.id="rb-tool-review-launch"; launch.type="button"; launch.textContent="Research Tool Reviews";
-  const panel=document.createElement("section"); panel.id="rb-tool-review-panel"; panel.hidden=true; panel.innerHTML='<div class="rb-review-top"><div><h2>Student Research Tool Submissions</h2><p class="rb-review-muted">Review records from your assigned projects. Approval here is supervisor review only.</p></div><button type="button" id="rb-tool-review-close">Close</button></div><div id="rb-tool-review-list">Loading…</div>';
-  document.body.append(launch,panel);
+  const panel=document.createElement("section"); panel.id="rb-tool-review-panel"; panel.hidden=true; panel.setAttribute("aria-label","Student research tool submissions"); panel.innerHTML='<div class="rb-review-top"><div><h2>Student Research Tool Submissions</h2><p class="rb-review-muted">Review records from your assigned projects. Approval here is supervisor review only.</p></div><button type="button" id="rb-tool-review-close">Close</button></div><div id="rb-tool-review-list">Loading…</div>';
+  document.body.append(panel);
   const list=panel.querySelector("#rb-tool-review-list");
   const labels={"risk-decision-log":"Risk Register & Decision Log","dataset-registry":"Dataset Registry — Approval Required","research-budget":"Research Budget Tracker — Approval Required","experiment-reproducibility":"Experiment Reproducibility","feedback-resolution":"Feedback Resolution Tracker","research-question-map":"Research Question Map","research-gap-tracker":"Research Gap Tracker","task-dependencies":"Task Dependencies","authorship-agreement":"Authorship & Contribution Agreement","citation-manager":"Citation Manager","project-export":"Project Export & Handover","data-access-settings":"Data Access & Embargo Settings","research-impact":"Research Impact Tracker"};
   const decisions={
@@ -29,13 +30,21 @@
     "experiment-reproducibility":[["Comment","Comment"],["Reviewed","Reviewed"],["Changes Requested","Changes requested"]],
     "feedback-resolution":[["Comment","Suggestion"],["Reviewed","Reviewed"],["Changes Requested","Changes requested"]]
   };
+  function routeFilter(){
+    const parts=location.hash.replace(/^#/,"").split("/");
+    return parts[0]==="research-tool-reviews" ? (parts[1]||"") : "";
+  }
+  function openPanel(){panel.hidden=false;load();}
+  function closePanel(){panel.hidden=true;}
   async function load(){
     list.textContent="Loading submissions…";
     try{
       const r=await fetch("/api/supervisor/tool-review-queue",{credentials:"same-origin",cache:"no-store"}); const data=await r.json(); if(!r.ok) throw new Error(data.error||"Could not load submissions.");
+      const filter=routeFilter();
+      const visible=filter?data.filter(item=>item.feature===filter):data;
       list.replaceChildren();
-      if(!data.length){list.textContent="No student research tool submissions yet.";return;}
-      data.forEach(item=>{
+      if(!visible.length){list.textContent=filter?"No pending "+(labels[filter]||filter)+" requests for review.":"No student research tool submissions yet.";return;}
+      visible.forEach(item=>{
         const card=document.createElement("article");card.className="rb-review-card";
         const h=document.createElement("h3");h.textContent=labels[item.feature]||item.feature;
         const title=document.createElement("p");title.textContent=item.title||"Research record";
@@ -72,10 +81,25 @@
   }
   document.addEventListener("click",event=>{
     const link=event.target.closest("[data-open-tool-reviews]");
-    if(!link) return;
-    event.preventDefault();
-    panel.hidden=false;
-    load();
+    if(link){
+      event.preventDefault();
+      if(location.hash.startsWith("#research-tool-reviews")) openPanel();
+      else location.hash="#research-tool-reviews";
+      return;
+    }
+    // Selecting any other teacher section closes the review overlay immediately,
+    // even before the browser dispatches hashchange.
+    const otherSectionLink = event.target.closest(".research-sidebar a[href^='#']");
+    if(otherSectionLink && !otherSectionLink.hasAttribute("data-open-tool-reviews")) closePanel();
   });
-  launch.addEventListener("click",()=>{panel.hidden=false;load()});panel.querySelector("#rb-tool-review-close").addEventListener("click",()=>panel.hidden=true);
+  window.addEventListener("hashchange",()=>{
+    if(location.hash.startsWith("#research-tool-reviews")) openPanel();
+    else closePanel();
+  });
+  if(location.hash.startsWith("#research-tool-reviews")) openPanel();
+  panel.querySelector("#rb-tool-review-close").addEventListener("click",()=>{
+    closePanel();
+    if(location.hash.startsWith("#research-tool-reviews")) location.hash="#overview";
+  });
+  window.RBToolReviewPanel={open:openPanel,close:closePanel,reload:load};
 })();

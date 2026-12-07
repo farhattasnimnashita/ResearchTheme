@@ -296,7 +296,7 @@ func TestResearchBudgetRequiresSupervisorAcceptance(t *testing.T) {
 	verifyUser(t, a, links, "budget-teacher@example.com")
 	teacher := loginUser(t, a, "budget-teacher@example.com", "teacher")
 	teacherID := researchToolTestUserID(t, a, "budget-teacher@example.com")
-	if _, err := a.db.Exec("UPDATE projects SET teacher_id=? WHERE id=?", teacherID, projectID); err != nil {
+	if _, err := a.db.Exec("UPDATE projects SET teacher_id=?, supervision_status='accepted' WHERE id=?", teacherID, projectID); err != nil {
 		t.Fatal(err)
 	}
 	payload := map[string]any{"project_id": projectID, "fields": map[string]string{"title": "GPU rental", "category": "Software / cloud", "quantity": "1", "estimated_cost": "5000", "currency": "BDT"}}

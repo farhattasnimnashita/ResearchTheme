@@ -169,17 +169,91 @@ func validEthicsURL(value string) bool {
 	return err == nil && parsed.Host != "" && (parsed.Scheme == "https" || parsed.Scheme == "http")
 }
 
-func notifyEthicsUser(db *Database, userID, projectID int64, kind, message string) {
+type workspaceNotificationWriter interface {
+	Exec(query string, args ...any) (sql.Result, error)
+	Query(query string, args ...any) (*sql.Rows, error)
+}
+
+func notifyEthicsUser(db workspaceNotificationWriter, userID, projectID int64, kind, message string) error {
 	if userID <= 0 || projectID <= 0 {
-		return
+		return nil
 	}
 	_, err := db.Exec(`INSERT INTO workspace_notifications
 		(user_id, project_id, kind, message, read_at, created_at)
 		VALUES (?, ?, ?, ?, 0, ?)`, userID, projectID, kind, message, time.Now().Unix())
 	if err != nil {
-		// Saving the ethics record must not fail just because a notification could not be created.
-		log.Printf("Could not create ethics notification: %v", err)
+		log.Printf("Could not create research workflow notification: %v", err)
 	}
+	return err
+}
+
+// notifyProjectReviewParticipants sends a workflow notification to the project
+// owner, assigned supervisor and confirmed team members. A caller may exclude
+// the person who just performed the action, and may pass either Database or Transaction.
+func notifyProjectReviewParticipants(db workspaceNotificationWriter, projectID int64, kind, message string, excludeUserID int64) error {
+	if projectID <= 0 {
+		return nil
+	}
+	rows, err := db.Query(`SELECT student_id, COALESCE(teacher_id, 0) FROM projects WHERE id=?`, projectID)
+	if err != nil {
+		return err
+	}
+	recipients := map[int64]bool{}
+	if rows.Next() {
+		var studentID, teacherID int64
+		if err := rows.Scan(&studentID, &teacherID); err != nil {
+			rows.Close()
+			return err
+		}
+		if studentID > 0 {
+			recipients[studentID] = true
+		}
+		if teacherID > 0 {
+			recipients[teacherID] = true
+		}
+	} else {
+		rows.Close()
+		return sql.ErrNoRows
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+
+	teamRows, err := db.Query(`SELECT user_id FROM team_members WHERE project_id=?`, projectID)
+	if err != nil {
+		return err
+	}
+	for teamRows.Next() {
+		var memberID int64
+		if err := teamRows.Scan(&memberID); err != nil {
+			teamRows.Close()
+			return err
+		}
+		if memberID > 0 {
+			recipients[memberID] = true
+		}
+	}
+	if err := teamRows.Err(); err != nil {
+		teamRows.Close()
+		return err
+	}
+	if err := teamRows.Close(); err != nil {
+		return err
+	}
+
+	for userID := range recipients {
+		if userID == excludeUserID {
+			continue
+		}
+		if err := notifyEthicsUser(db, userID, projectID, kind, message); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // GET returns ethics records visible to the logged-in student/team or assigned supervisor.
@@ -307,11 +381,17 @@ func (a *App) researchEthics(w http.ResponseWriter, r *http.Request) {
 		}
 
 		now := time.Now().Unix()
-		result, err := a.db.Exec(`UPDATE ethics_reviews
+		tx, txErr := a.db.Begin()
+		if txErr != nil {
+			fail(w, 500, "Could not start the ethics review update.")
+			return
+		}
+		defer tx.Rollback()
+		result, txErr := tx.Exec(`UPDATE ethics_reviews
 			SET supervisor_review_status = ?, supervisor_comment = ?,
 				supervisor_reviewed_at = ?, updated_at = ?
 			WHERE project_id = ?`, in.SupervisorReviewStatus, in.SupervisorComment, now, now, in.ProjectID)
-		if err != nil {
+		if txErr != nil {
 			fail(w, 500, "Could not save supervisor feedback.")
 			return
 		}
@@ -319,8 +399,19 @@ func (a *App) researchEthics(w http.ResponseWriter, r *http.Request) {
 			fail(w, 404, "Ethics record not found.")
 			return
 		}
-		notifyEthicsUser(a.db, ownerID, in.ProjectID, "ethics_review", "Your supervisor updated the ethics review for: "+projectTitle)
-		reply(w, 200, map[string]string{"message": "Supervisor review saved. This is not official ethics approval."})
+		message := "Your supervisor updated the ethics review for: " + projectTitle
+		if in.SupervisorComment != "" {
+			message += ". Feedback: " + in.SupervisorComment
+		}
+		if txErr = notifyProjectReviewParticipants(tx, in.ProjectID, "ethics_review", message, u.ID); txErr != nil {
+			fail(w, 500, "Could not create student ethics notifications.")
+			return
+		}
+		if txErr = tx.Commit(); txErr != nil {
+			fail(w, 500, "Could not complete the ethics review update.")
+			return
+		}
+		reply(w, 200, map[string]string{"message": "Supervisor review saved. The student team has been notified. This is not official ethics approval."})
 		return
 	}
 
@@ -371,15 +462,29 @@ func (a *App) researchEthics(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		now := time.Now().Unix()
-		if _, err := a.db.Exec(`UPDATE ethics_reviews
+		tx, txErr := a.db.Begin()
+		if txErr != nil {
+			fail(w, 500, "Could not start the ethics review request.")
+			return
+		}
+		defer tx.Rollback()
+		if _, txErr = tx.Exec(`UPDATE ethics_reviews
 			SET supervisor_review_status = 'Pending', supervisor_comment = '',
 				supervisor_requested_at = ?, supervisor_reviewed_at = 0, updated_at = ?
-			WHERE project_id = ?`, now, now, in.ProjectID); err != nil {
+			WHERE project_id = ?`, now, now, in.ProjectID); txErr != nil {
 			fail(w, 500, "Could not request supervisor review.")
 			return
 		}
-		notifyEthicsUser(a.db, teacherID, in.ProjectID, "ethics_review", "Supervisor review requested for: "+projectTitle)
-		reply(w, 200, map[string]string{"message": "Supervisor review requested. The teacher's review is separate from official ethics approval."})
+		message := "Supervisor review requested for: " + projectTitle
+		if txErr = notifyProjectReviewParticipants(tx, in.ProjectID, "ethics_review", message, 0); txErr != nil {
+			fail(w, 500, "Could not notify the student team and assigned teacher.")
+			return
+		}
+		if txErr = tx.Commit(); txErr != nil {
+			fail(w, 500, "Could not complete the ethics review request.")
+			return
+		}
+		reply(w, 200, map[string]string{"message": "Supervisor review requested. Student and teacher dashboards have been notified. The teacher's review is separate from official ethics approval."})
 		return
 	}
 

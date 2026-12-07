@@ -4,9 +4,9 @@ const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 const words=value=>String(value||'').replaceAll('_',' ');
 const date=(value,ms=false)=>value?new Date(ms?value:value*1000).toLocaleString(): 'Not scheduled';
 const pad=value=>String(value).padStart(2,'0');
-const S={user:null,profile:{},capacity:null,projects:[],proposals:[],notifications:[],records:[],members:[],files:[],permissions:{},project:0,module:'team',page:'overview',version:0};
+const S={user:null,profile:{},capacity:null,projects:[],proposals:[],notifications:[],records:[],members:[],files:[],permissions:{},project:0,module:'team',page:'overview',version:0,finalSubmissionFilter:0};
 const teacher=()=>S.user?.role==='teacher';
-const teacherHiddenKinds=['task','note'];
+const teacherHiddenKinds=['task','note','paper','final_submission','evaluation','correction'];
 const moduleHiddenForTeacher=k=>teacher()&&teacherHiddenKinds.includes(k);
 const modules={
  team:['Assigned Teams','Team members and their assigned project.'],
@@ -21,7 +21,7 @@ const modules={
  meeting:['Meeting Management','Request or schedule meetings. Scheduled bookings reserve one hour.'],
  note:['Meeting Notes','Write decisions and link them to assigned follow-up tasks.'],
  blocker:['Blocker Support','Record a problem and receive advice from your supervisor.'],
- final_submission:['Final Submission Review','Review the final report, slides, code and supporting files.'],
+ final_submission:['Final Submission Review','Review complete research packages submitted after all required milestones are approved.'],
  evaluation:['Evaluation','Record a mark out of 100 against explicit criteria when assigned as reviewer.'],
  correction:['Final Corrections Review','Check revisions and record completion decisions.'],
  mentorship:['Mentorship Support','Record mentoring guidance and follow-up feedback.'],
@@ -32,13 +32,14 @@ const modules={
  permissions:['Review Responsibilities','The project owner assigns evaluation and deadline-extension responsibilities.'],
  budget_requests:['Research Budget Requests','Review student spending requests. Accepted requests count toward the approved budget total.'],
  research:['Advanced Research Portal','Search academic literature, save papers and prepare literature-review notes.'],
+ logs:['View Logs','Review activity and research log entries submitted by students in your assigned projects.'],
  opportunity:['Opportunity Board','Post paid or unpaid research openings and application instructions.'],
  lab:['Lab Pages','Manage your lab/group description, members, projects and recruitment.'],
  campus_problem:['Campus Problem Bank','Turn real campus problems into research and project ideas.']
 };
-const toolIcons={"team": "👥", "milestone": "🚩", "task": "📋", "submission": "📤", "feedback": "💬", "extension": "⏳", "contribution": "📊", "paper": "📚", "experiment": "🧪", "meeting": "📅", "note": "📝", "blocker": "🛟", "final_submission": "🎓", "evaluation": "✅", "correction": "✏️", "mentorship": "🤝", "publication": "📰", "showcase": "🖥️", "files": "📁", "progress": "📈", "permissions": "🔐", "budget_requests": "💰", "opportunity": "💡", "lab": "🔬", "campus_problem": "🏫"};
+const toolIcons={"team": "👥", "milestone": "🚩", "task": "📋", "submission": "📤", "feedback": "💬", "extension": "⏳", "contribution": "📊", "paper": "📚", "experiment": "🧪", "meeting": "📅", "note": "📝", "blocker": "🛟", "final_submission": "🎓", "evaluation": "✅", "correction": "✏️", "mentorship": "🤝", "publication": "📰", "showcase": "🖥️", "files": "📁", "progress": "📈", "permissions": "🔐", "budget_requests": "💰", "opportunity": "💡", "lab": "🔬", "campus_problem": "🏫", "logs": "📜"};
 const globalKinds=['opportunity','lab','campus_problem','research'];
-const studentKinds=['submission','extension','contribution','paper','experiment','meeting','blocker','final_submission','correction','publication','note'];
+const studentKinds=['submission','extension','contribution','paper','experiment','meeting','blocker','correction','publication','note'];
 function notice(message,error=false){statusNode.textContent=message;statusNode.classList.toggle('error',error);}
 async function api(path,data,method){const options={credentials:'same-origin'};if(data!==undefined){options.method=method||'POST';options.headers={'X-Requested-With':'ResearchBridge'};if(data instanceof FormData) options.body=data;else {options.headers['Content-Type']='application/json';options.body=JSON.stringify(data)}}const response=await fetch(path,options);if(response.status===401){location.replace('/login/'+(teacher()?'teacher':'student'));throw Error('Your session expired. Please log in.')}let result;try{result=await response.json()}catch{throw Error('The server did not return a valid response. Please try again.')}if(!response.ok)throw Error(result.error||'Request failed.');return result;}
 // Load a project's complete team from both authorized sources and merge by user ID.
@@ -164,10 +165,9 @@ function featureNavigation(){
  // Removed from navigation: Blocker Support, Deadline Extension Review,
  // and Contribution Review (as requested).
  // Team Workspace (task) and Meeting Notes (note) were removed from the teacher dashboard.
- const workflow=['feedback','progress'];
+ const workflow=['feedback','progress','logs'];
  const researchReviews=[
-  'research','paper','submission','experiment','final_submission',
-  'evaluation','correction','permissions','budget_requests'
+  'research','submission','experiment','permissions','budget_requests'
  ];
  const link=k=>`<a href="#tools/${k}" data-tool="${k}"><span class="menu-emoji" aria-hidden="true">${toolIcons[k]||"🔹"}</span> ${h(modules[k][0])}</a>`;
  const researchReviewLinks=researchReviews.map(link).join('');
@@ -196,7 +196,7 @@ async function renderOverview(){
  content.innerHTML=`<section class="hero thesis-hero" tabindex="0" aria-label="Research overview. Hover or focus to see supervision details."><div class="hero-shape"></div><div class="hero-copy"><p class="eyebrow">FROM IDEAS TO IMPACT</p><h2>Welcome to ThesisNest!</h2><p>${teacher()?'Guide your teams, shape their ideas, and inspire the next discovery.':'Keep your team, research and next steps together.'}</p><a class="button hero-button" href="#profile">Set up your profile →</a><button class="reveal-toggle" aria-expanded="false" aria-controls="supervision-details">View supervision details →</button></div><div class="supervision-reveal" id="supervision-details"><h3>${teacher()?'Your Supervision':'Your Research'}</h3><dl><div><a class="supervision-item-link" href="#tools/team"><dt>Assigned Teams <span aria-hidden="true">↗</span></dt><dd>${S.projects.length?S.projects.length+' research teams':'No teams assigned yet'}</dd></a></div><div><a class="supervision-item-link" href="#profile"><dt>Research Interests <span aria-hidden="true">↗</span></dt><dd>${h(S.profile.interests||'Add your research interests')}</dd></a></div><div><a class="supervision-item-link" href="${latest?'#projects/'+latest.id+'/team':'#requests'}"><dt>Current Research Topic <span aria-hidden="true">↗</span></dt><dd>${h(latest?.title||'No topic assigned yet')}</dd></a></div></dl><p class="mini supervision-open-hint">Select a row to open its section. Saved changes appear here when you return.</p></div></section>
  <section class="stats dashboard-stats" aria-label="Research summary">${stat('ASSIGNED TEAMS',S.projects.length||'No teams yet','#tools/team','View teams')}${stat('PROPOSALS',pending.length?pending.length+' awaiting review':'No pending proposals','#proposals','Review proposals')}${stat('PROGRESS',progress===null?'Not started':progress+'%','#tools/progress','View milestones')}${stat('NEXT DEADLINE',deadline?new Date(deadline.due_at*1000).toLocaleDateString():'Not scheduled',deadline?'#projects/'+deadline.project_id+'/'+deadline.kind:'#tools/milestone','View deadlines')}</section>
  <div class="dashboard-columns"><div><section class="panel"><h2>Current Projects</h2>${latest?S.projects.slice(0,3).map(p=>projectCard({...p,...S.proposals.find(x=>x.id===p.id)})).join(''):blank('Your supervision starts here.','Students can select you as supervisor when submitting their proposals.')}<a class="record-link" href="#requests">View supervision requests →</a></section><section class="panel"><h2>Getting Started</h2><a class="getting-step" href="#profile"><span>1</span><div><strong>Complete your profile</strong><p>Add your research interests and expertise.</p></div></a><a class="getting-step" href="#requests"><span>2</span><div><strong>Review supervision requests</strong><p>Read proposals and accept or request corrections.</p></div></a><a class="getting-step" href="#tools/milestone"><span>3</span><div><strong>Plan your team's next steps</strong><p>Set milestones, assign tasks and share feedback.</p></div></a></section></div>
- <div><section class="panel"><h2>Next Meeting</h2>${meeting?`<h3>${h(meeting.title)}</h3><p>${h(date(meeting.due_at))}</p><p class="subtle">${h(meeting.project_title)}</p>`:'<h3>No meeting scheduled</h3><p class="subtle">Your confirmed meetings will appear here.</p>'}<a class="record-link" href="${meeting?'#projects/'+meeting.project_id+'/meeting':'#tools/meeting'}">View meetings →</a></section><section class="panel"><h2>Pending Reviews</h2><p>${pending.length} supervision requests · ${rows.filter(r=>r.status==='pending'&&r.author_id!==S.user.id).length} work records awaiting review</p><a class="record-link" href="#review">Open review queue →</a></section><section class="panel"><h2>Recent Activity</h2>${S.notifications.length?S.notifications.slice(0,4).map(n=>`<a class="activity-item" href="${h(teacherNotificationLink(n))}">${h(n.message)}<p>${h(date(n.created_at))}</p></a>`).join(''):'<p class="subtle">No activity yet. Team updates and submissions will appear here.</p>'}<a class="record-link" href="#review">All notifications →</a></section></div></div>`;
+ <div><section class="panel"><h2>Next Meeting</h2>${meeting?`<h3>${h(meeting.title)}</h3><p>${h(date(meeting.due_at))}</p><p class="subtle">${h(meeting.project_title)}</p>`:'<h3>No meeting scheduled</h3><p class="subtle">Your confirmed meetings will appear here.</p>'}<a class="record-link" href="${meeting?'#projects/'+meeting.project_id+'/meeting':'#tools/meeting'}">View meetings →</a></section><section class="panel"><h2>Pending Reviews</h2><p>${pending.length} supervision requests · ${rows.filter(r=>r.status==='pending'&&r.author_id!==S.user.id).length} work records</p><a class="record-link" href="#review">Open review queue →</a> </section><section class="panel"><h2>Recent Activity</h2>${S.notifications.length?S.notifications.slice(0,4).map(n=>`<a class="activity-item" href="${h(teacherNotificationLink(n))}">${h(n.message)}<p>${h(date(n.created_at))}</p></a>`).join(''):'<p class="subtle">No activity yet. Team updates and submissions will appear here.</p>'}<a class="record-link" href="#review">All notifications →</a></section></div></div>`;
  }catch(error){if(ticket===S.version){content.innerHTML=blank('Could not load dashboard.', 'Refresh the page to try again.');notice(error.message,true)}}
 }
 async function renderSupervision() {
@@ -390,9 +390,56 @@ function renderTeacherResearchPortal(){
  q.addEventListener('input',updateExternal);updateExternal();
  document.dispatchEvent(new CustomEvent('researchbridge:mount-advanced-research'));
 }
+async function renderStudentLogs(){
+ const ticket=S.version;
+ content.innerHTML=heading('View Logs','Review saved research activity and work records from students in your assigned projects.')+'<p class="loading">Loading student logs…</p>';
+ try{
+  const logs=await api('/api/teacher/student-logs');
+  if(ticket!==S.version)return;
+  if(!Array.isArray(logs))throw Error('The server returned an invalid logs response.');
+  const projectOptions=[...new Map(logs.map(x=>[Number(x.project_id),x.project_name])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
+  const studentOptions=[...new Set(logs.map(x=>String(x.student_name||'Unknown student')))].sort((a,b)=>a.localeCompare(b));
+  content.innerHTML=heading('View Logs','Review saved research activity and work records from students in your assigned projects.')+`
+   <section class="panel student-logs-filters">
+    <div class="grid-two">
+     <label class="field">Project<select id="student-log-project"><option value="">All assigned projects</option>${projectOptions.map(([id,name])=>`<option value="${id}">${h(name)}</option>`).join('')}</select></label>
+     <label class="field">Student<select id="student-log-student"><option value="">All students</option>${studentOptions.map(name=>`<option value="${h(name)}">${h(name)}</option>`).join('')}</select></label>
+    </div>
+    <label class="field">Search logs<input id="student-log-search" type="search" placeholder="Search project, student, title or details"></label>
+    <p class="mini" id="student-log-count" role="status">${logs.length} log entries</p>
+   </section>
+   <div id="student-log-results" class="student-log-results"></div>`;
+  const project=document.getElementById('student-log-project');
+  const student=document.getElementById('student-log-student');
+  const search=document.getElementById('student-log-search');
+  const results=document.getElementById('student-log-results');
+  const count=document.getElementById('student-log-count');
+  const draw=()=>{
+   const query=search.value.trim().toLowerCase();
+   const visible=logs.filter(item=>
+    (!project.value||String(item.project_id)===project.value)&&
+    (!student.value||String(item.student_name||'Unknown student')===student.value)&&
+    (!query||[item.project_name,item.student_name,item.category,item.title,item.details,item.status].some(v=>String(v||'').toLowerCase().includes(query)))
+   );
+   count.textContent=`${visible.length} of ${logs.length} log entries`;
+   results.innerHTML=visible.length?visible.map(item=>`<article class="panel student-log-card">
+    <div class="card-top"><div><p class="eyebrow">${h(item.category||'Student activity')}</p><h3>${h(item.title||'Untitled log')}</h3></div>${badge(item.status||'Logged')}</div>
+    <p class="mini"><strong>Student:</strong> ${h(item.student_name||'Unknown student')} · <strong>Project:</strong> ${h(item.project_name||'Research project')}</p>
+    <p class="mini"><strong>Date:</strong> ${h(date(item.created_at))}</p>
+    ${item.details?`<details class="student-log-details"><summary>View log details</summary><pre>${h(item.details)}</pre></details>`:''}
+   </article>`).join(''):blank('No matching logs.','Try another project, student or search term.');
+  };
+  [project,student].forEach(el=>el.addEventListener('change',draw));
+  search.addEventListener('input',draw);
+  draw();
+ }catch(error){if(ticket===S.version){content.innerHTML=heading('View Logs','Review student activity in your assigned projects.')+blank('Could not load student logs.',error.message);notice(error.message,true)}}
+}
+
 async function openTool(k){
  if(!modules[k]||moduleHiddenForTeacher(k)){location.hash='#overview';return}
  S.module=k;
+ if(k==='logs'&&teacher()){await renderStudentLogs();return;}
+ if(teacher()&&(k==='milestone'||k==='meeting')&&window.RBTeacherWM){await window.RBTeacherWM.open(k,{project:S.projects.some(p=>p.id===S.project)?S.project:0});return}
  if(k==='research'){renderTeacherResearchPortal();return;}
  if(globalKinds.includes(k)){S.project=0;await loadWorkspace();return}
  S.project=S.projects.some(p=>p.id===S.project)?S.project:S.projects[0]?.id||0;
@@ -593,7 +640,7 @@ function recordCard(record) {
         </article>
     `;
 }
-function renderModule(){const target=document.getElementById('module-body');if(!target)return;const k=S.module;target.innerHTML=`<div class="feature-heading"><div><p>${h(modules[k][1])}</p></div>${!['team','files','progress','permissions','budget_requests'].includes(k)&&(teacher()||studentKinds.includes(k))?'<button class="button" id="new-record">＋ Add '+h(k==='meeting'&&!teacher()?'request':words(k))+'</button>':''}</div>`;if(k==='team'){target.innerHTML+=`<section class="panel"><h3>${h(S.projects.find(p=>p.id===S.project)?.title)}</h3><ul class="member-list">${S.members.map(m=>`<li><strong>${h(m.name)}</strong><br><span class="mini">${h(m.email)}</span></li>`).join('')}</ul>${!teacher()&&S.projects.find(p=>p.id===S.project)?.student_id===S.user.id?`<form id="invite-form"><label class="field">Invite a verified student<input name="email" type="email" placeholder="student@university.edu" required></label><button class="button" type="submit">Send team invitation</button><p class="mini">The student must accept before gaining project access.</p></form>`:''}</section>`;return}
+function renderModule(){const target=document.getElementById('module-body');if(!target)return;const k=S.module;target.innerHTML=`<div class="feature-heading"><div><p>${h(modules[k][1])}</p></div>${!['team','files','progress','permissions','budget_requests','final_submission'].includes(k)&&(teacher()||studentKinds.includes(k))?'<button class="button" id="new-record">＋ Add '+h(k==='meeting'&&!teacher()?'request':words(k))+'</button>':''}</div>`;if(k==='final_submission'){loadFinalSubmissionReviews(target);return}if(k==='team'){target.innerHTML+=`<section class="panel"><h3>${h(S.projects.find(p=>p.id===S.project)?.title)}</h3><ul class="member-list">${S.members.map(m=>`<li><strong>${h(m.name)}</strong><br><span class="mini">${h(m.email)}</span></li>`).join('')}</ul>${!teacher()&&S.projects.find(p=>p.id===S.project)?.student_id===S.user.id?`<form id="invite-form"><label class="field">Invite a verified student<input name="email" type="email" placeholder="student@university.edu" required></label><button class="button" type="submit">Send team invitation</button><p class="mini">The student must accept before gaining project access.</p></form>`:''}</section>`;return}
  if(k==='budget_requests'){loadBudgetRequests(target);return}
  if(k==='permissions'){const owner=!teacher()&&S.projects.find(p=>p.id===S.project)?.student_id===S.user.id;target.innerHTML+=`<section class="panel"><p class="role-note">In this project, the student project owner delegates reviewer responsibilities to the assigned supervisor. These are project permissions, not university or administrator appointments.</p><form id="permissions-form"><label class="check"><input type="checkbox" name="can_evaluate" ${S.permissions.can_evaluate?'checked':''} ${owner?'':'disabled'}> Allow assigned supervisor to evaluate work</label><label class="check"><input type="checkbox" name="can_extend" ${S.permissions.can_extend?'checked':''} ${owner?'':'disabled'}> Allow assigned supervisor to decide deadline extensions</label>${owner?'<button class="button">Save responsibilities</button>':'<p class="mini">Only the student project owner can change these responsibilities.</p>'}</form></section>`;return}
  if(k==='files'){target.innerHTML+=`<section class="panel"><form id="file-form"><label class="field">Upload a report, slides, code or supporting file<input name="file" type="file" required><small>Up to 8 MB per file; 64 MB per project. Same-name uploads are kept as separate versions.</small></label><button class="button">Upload file</button></form><ul class="file-list">${S.files.map(f=>`<li><div><a href="${h(f.link)}" class="record-link">${h(f.name)} ↓</a><div class="mini">${h(f.author)} · ${Math.ceil(f.size/1024)} KB · ${h(date(f.created_at))}</div><code>${h(f.link)}</code></div><button class="text-button" data-use-file="${f.id}">Submit for review</button></li>`).join('')}</ul></section>`;return}
@@ -618,7 +665,92 @@ async function loadBudgetRequests(target){
  }catch(error){target.innerHTML+=`<p class="status error">${h(error.message)}</p>`;}
 }
 
-async function loadWorkspace(){content.innerHTML=workspaceShell();document.getElementById('module-body').innerHTML='<p class="loading">Loading project records…</p>';const version=++S.version,pid=S.project;try{const data=await Promise.all([api('/api/workspace/'+pid+'/records'),...(pid?[api('/api/workspace/'+pid+'/members'),api('/api/workspace/'+pid+'/files'),api('/api/workspace/'+pid+'/permissions')]:[])]);if(version!==S.version)return;[S.records,S.members=[],S.files=[],S.permissions={}]=data;renderModule()}catch(error){if(version===S.version)notice(error.message,true)}}
+async function loadFinalSubmissionReviews(target) {
+    if (!teacher()) {
+        target.innerHTML += blank('Supervisor access required.', 'Only the assigned supervisor can review final project submissions.');
+        return;
+    }
+    target.innerHTML = '<div class="feature-heading"><div><p>Review complete research packages submitted by your assigned teams. Each resubmission remains a separate version.</p></div></div><p class="loading">Loading final project submissions…</p>';
+    try {
+        const response = await api('/api/final-submissions');
+        const projects = Array.isArray(response.projects) ? response.projects : [];
+        const pending = projects.reduce((count, project) => count + (Number(project.pending_review_count) || 0), 0);
+        const versions = projects.reduce((count, project) => count + (project.versions || []).length, 0);
+        const options = '<option value="0">All assigned teams</option>' + projects.map(project => `<option value="${project.id}" ${Number(S.project)===Number(project.id)?'selected':''}>${h(project.title)}</option>`).join('');
+        const toolbar = `<div class="workspace-toolbar"><label class="field">Research team<select id="final-review-project-filter">${options}</select></label><span class="badge ${pending?'pending':'approved'}">${pending} awaiting review</span></div>`;
+        target.querySelector('.loading')?.remove();
+        if (!projects.length) {
+            target.innerHTML += toolbar + blank('No assigned research teams.', 'Final project packages from your accepted supervision projects will appear here.');
+            return;
+        }
+        const visible = Number(S.finalSubmissionFilter || 0) > 0 ? projects.filter(project => Number(project.id) === Number(S.finalSubmissionFilter)) : projects;
+        const cards = visible.map(project => {
+            const items = (project.versions || []).slice().reverse();
+            const members = (project.team_members || []).join(', ') || project.student_name || 'Team details unavailable';
+            const versionCards = items.map(version => {
+                const files = version.files || {};
+                const fileLinks = [
+                    files.final_paper ? ['Final research paper (PDF)', files.final_paper] : null,
+                    files.source_code ? ['Source code (ZIP)', files.source_code] : null,
+                    files.dataset ? ['Dataset', files.dataset] : null,
+                    files.slides ? ['Final presentation', files.slides] : null,
+                    ...(files.supporting_documents || []).map(file => ['Supporting document', file])
+                ].filter(Boolean).map(([label, file]) => `<a class="record-link" href="${h(file.link)}"><strong>${h(label)}:</strong> ${h(file.name)} ↓</a>`).join('');
+                const decisionForm = version.status === 'pending_review' ? `
+                    <form class="final-submission-review" data-final-review-form="${version.id}">
+                        <label class="field">Correction reason <span class="mini">Required only when requesting revision</span><textarea name="reason" rows="3" maxlength="1000" placeholder="Explain clearly what the team must correct before final approval."></textarea></label>
+                        <div class="record-actions"><button type="button" class="button" data-final-review="${version.id}" data-final-decision="approve">✓ Approve Final Submission</button><button type="button" class="button secondary" data-final-review="${version.id}" data-final-decision="revision">↺ Request Revision</button></div>
+                    </form>` : '';
+                return `<article class="panel final-submission-version"><div class="record-head"><div><p class="eyebrow">VERSION ${version.version_no}</p><h3>${h(version.status.replaceAll('_',' '))}</h3></div>${badge(version.status)}</div>
+                    <p class="mini"><strong>Submitted:</strong> ${h(date(version.submitted_at))} · <strong>By:</strong> ${h(version.submitted_by)}</p>
+                    <div class="record-body final-submission-abstract">${h(version.abstract)}</div>
+                    ${version.repository_url?`<p><strong>GitHub repository:</strong> <a href="${h(version.repository_url)}" target="_blank" rel="noopener noreferrer">${h(version.repository_url)} ↗</a></p>`:''}
+                    ${version.demonstration_link?`<p><strong>Demonstration:</strong> <a href="${h(version.demonstration_link)}" target="_blank" rel="noopener noreferrer">Open demonstration ↗</a></p>`:''}
+                    ${version.notes?`<p><strong>Student notes:</strong> ${h(version.notes)}</p>`:''}
+                    <div class="final-submission-files">${fileLinks || '<p class="mini">No linked documents.</p>'}</div>
+                    ${version.reviewed_at?`<p class="mini"><strong>Reviewed:</strong> ${h(date(version.reviewed_at))}${version.reviewed_by?` by ${h(version.reviewed_by)}`:''}</p>`:''}
+                    ${version.correction_reason?`<div class="feedback-box"><strong>Correction reason / decision note</strong><p>${h(version.correction_reason)}</p></div>`:''}
+                    ${decisionForm}</article>`;
+            }).join('');
+            return `<section class="panel final-submission-project"><div class="record-head"><div><p class="eyebrow">FINAL PROJECT PACKAGE</p><h2>${h(project.title)}</h2></div><span class="badge ${project.pending_review_count?'pending':'approved'}">${project.pending_review_count} pending</span></div>
+                <div class="grid-two"><p><strong>Student:</strong><br>${h(project.student_name)}</p><p><strong>Supervisor:</strong><br>${h(project.supervisor_name || 'Not assigned')}</p><p><strong>Research team:</strong><br>${h(members)}</p><p><strong>Current milestone eligibility:</strong><br>${project.eligible?'Eligible':'Not eligible'} · ${project.approved_milestones}/${project.total_required_milestones} approved</p></div>
+                <p class="mini">${h(project.eligibility_message)}</p>
+                <h3>Submitted versions (${items.length})</h3>
+                ${versionCards || blank('No final project submitted yet.', 'When this team submits the complete package, each version will appear here automatically.')}
+            </section>`;
+        }).join('');
+        target.innerHTML += toolbar + `<section class="stats"><article class="stat"><p>ASSIGNED PROJECTS</p><strong>${projects.length}</strong></article><article class="stat"><p>SUBMITTED VERSIONS</p><strong>${versions}</strong></article><article class="stat"><p>PENDING FINAL REVIEWS</p><strong>${pending}</strong></article></section>` + (cards || blank('No final submissions match this team.', 'Choose another assigned team.'));
+        const select = target.querySelector('#final-review-project-filter');
+        if (select) {
+            select.value = String(S.finalSubmissionFilter || 0);
+            select.addEventListener('change', () => {
+                S.finalSubmissionFilter = Number(select.value) || 0;
+                loadFinalSubmissionReviews(target);
+            });
+        }
+    } catch (error) {
+        target.innerHTML += `<p class="status error">${h(error.message)}</p>`;
+    }
+}
+
+async function loadBudgetRequests(target){
+ if(!teacher()){target.innerHTML+=blank('Supervisor access required.','Only the assigned supervisor can review budget requests.');return;}
+ if(!S.project){target.innerHTML+=blank('Choose a project first.','Open an assigned research project to review its budget requests.');return;}
+ target.innerHTML+='<p class="loading">Loading budget requests…</p>';
+ try{
+  const records=await api('/api/research-tools/research-budget?project_id='+encodeURIComponent(S.project));
+  const requests=(Array.isArray(records)?records:[]).filter(r=>r.fields?.approval_status==='Pending');
+  const approved=(Array.isArray(records)?records:[]).filter(r=>r.fields?.approval_status==='Approved');
+  const totalByCurrency={};approved.forEach(r=>{const c=r.fields.currency||'Other';totalByCurrency[c]=(totalByCurrency[c]||0)+(Number(r.fields.estimated_cost)||0)});
+  const totals=Object.entries(totalByCurrency).map(([c,v])=>`${h(c)} ${v.toLocaleString(undefined,{maximumFractionDigits:2})}`).join(' · ')||'No accepted requests yet';
+  target.querySelector('.loading')?.remove();
+  target.innerHTML+=`<section class="stats"><article class="stat"><p>PENDING REQUESTS</p><strong>${requests.length}</strong></article><article class="stat"><p>ACCEPTED REQUESTS</p><strong>${approved.length}</strong></article><article class="stat"><p>APPROVED BUDGET TOTAL</p><strong>${totals}</strong></article></section>`;
+  if(!requests.length){target.innerHTML+=blank('No pending budget requests.','New student requests will appear here after submission.');return;}
+  target.innerHTML+=`<section class="record-grid">${requests.map(r=>`<article class="panel"><div class="record-head"><h3>${h(r.title)}</h3>${badge('pending')}</div><p>${h(r.fields.description||r.fields.category||'Budget request')}</p><p><strong>${h(r.fields.currency)} ${Number(r.fields.estimated_cost||0).toLocaleString()}</strong> · Qty ${h(r.fields.quantity)} · ${h(r.fields.category)}</p><p class="mini">Requested by ${h(r.fields.requested_by||'Student')} · ${h(r.fields.funding_source||'Funding source not specified')}</p><div class="record-actions"><button class="button" data-budget-accept="${r.id}">Accept request</button><button class="button secondary" data-budget-reject="${r.id}">Reject</button></div></article>`).join('')}</section>`;
+ }catch(error){target.innerHTML+=`<p class="status error">${h(error.message)}</p>`;}
+}
+
+async function loadWorkspace(){if(teacher()&&S.project&&(S.module==='milestone'||S.module==='meeting')&&window.RBTeacherWM){location.hash='#tools/'+S.module;return}content.innerHTML=workspaceShell();document.getElementById('module-body').innerHTML='<p class="loading">Loading project records…</p>';const version=++S.version,pid=S.project;try{const data=await Promise.all([api('/api/workspace/'+pid+'/records'),...(pid?[api('/api/workspace/'+pid+'/members'),api('/api/workspace/'+pid+'/files'),api('/api/workspace/'+pid+'/permissions')]:[])]);if(version!==S.version)return;[S.records,S.members=[],S.files=[],S.permissions={}]=data;renderModule()}catch(error){if(version===S.version)notice(error.message,true)}}
 
 
 async function renderReview() {
@@ -950,11 +1082,20 @@ async function reviewProposal(id){
  form.onsubmit=async event=>{event.preventDefault();const status=event.submitter?.value;if(!status)return;const feedback=form.elements.feedback.value.trim();if(status!=='approved'&&feedback.length<5){document.getElementById('form-error').textContent='Please explain your decision in at least 5 characters.';return}const buttons=[...form.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);try{await api('/api/projects/'+id+'/review',{status,feedback});editor.close();await refresh();notice(status==='approved'?'Proposal approved. The team has been notified.':'Proposal review decision sent to the team.')}catch(error){document.getElementById('form-error').textContent=error.message;buttons.forEach(b=>b.disabled=b.value==='approved'&&!fits)}};
  }catch(error){notice(error.message,true)}
 }
-function teacherNotificationLink(n){return n.kind==='request'?'#requests':'#projects/'+Number(n.project_id)+'/'+(modules[n.kind]?n.kind:'team')}
+function teacherNotificationLink(n){
+ const kind=String(n?.kind||'');
+ if(kind==='request')return '#requests';
+ if(kind==='final_submission')return '#tools/final_submission';
+ if(kind==='ethics_review')return '#tools/ethics_review';
+ if(kind==='dataset-registry')return '#research-tool-reviews/dataset-registry';
+ if(kind==='research-budget')return '#research-tool-reviews/research-budget';
+ if(kind==='supervisor_tool_review')return '#research-tool-reviews';
+ return '#projects/'+Number(n.project_id)+'/'+(modules[kind]?kind:'team');
+}
 async function refresh(){[S.projects,S.proposals,S.profile,S.notifications,S.capacity]=await Promise.all([api('/api/collaboration-projects'),api('/api/projects'),api('/api/researcher-profile'),api('/api/notifications'),teacher()?api('/api/supervision-capacity'):Promise.resolve(null)]);if(teacher())S.projects=S.projects.filter(p=>p.status==='approved'||p.supervision_status==='accepted');updateCapacityViews();window.RBTeacherNotifications?.update(S.notifications);window.RBTeacherNotifications?.updateRequests(S.proposals);const count=S.notifications.filter(n=>!n.read_at).length;document.getElementById('pending-badge').textContent=count||'';const bell=document.getElementById('teacher-notification-count');if(bell){bell.textContent=count||'';bell.hidden=!count}await route()}
 document.getElementById('close-editor').onclick=()=>editor.close();
 document.addEventListener('change',event=>{if(event.target.id==='profile-photo'){const file=event.target.files?.[0];if(!file)return;if(file.size>300*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){notice('Select a PNG, JPG or WebP image under 300 KB.',true);event.target.value='';return}const reader=new FileReader();reader.onload=()=>{S.profile.photo=reader.result;const wrap=document.getElementById('profile-avatar-wrap');if(wrap)wrap.innerHTML=profileAvatar();notice('Photo ready. Click Save profile to keep it.')};reader.readAsDataURL(file)}else if(event.target.id==='project-picker'){const id=Number(event.target.value);location.hash='#projects/'+id+'/'+(id?(!globalKinds.includes(S.module)?S.module:'team'):'opportunity')}});
-document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;try{if(button.dataset.budgetAccept||button.dataset.budgetReject){const id=Number(button.dataset.budgetAccept||button.dataset.budgetReject);const record=await api('/api/research-tools/research-budget?project_id='+encodeURIComponent(S.project));const item=record.find(r=>Number(r.id)===id);if(!item)throw Error('Budget request not found.');const status=button.dataset.budgetAccept?'Approved':'Rejected';const comment=window.prompt(status==='Approved'?'Add an approval comment for the student:':'Explain why this budget request is rejected:');if(comment===null)return;if(!comment.trim()){notice('A review comment is required so the student receives useful feedback.',true);return;}button.disabled=true;await api('/api/supervisor/tool-reviews',{project_id:S.project,feature:'research-budget',record_id:id,status,comment:comment.trim()},'POST');notice(status==='Approved'?'Budget request approved. The student has been notified.':'Budget request rejected. The student has been notified.');await renderModule();}else if(button.classList.contains('reveal-toggle')){const hero=button.closest('.thesis-hero');const open=hero.classList.toggle('is-revealed');button.setAttribute('aria-expanded',String(open));button.textContent=open?'Close supervision details ×':'View supervision details →'}else if(button.hasAttribute('data-logout')){button.disabled=true;await api('/api/logout',{});location.replace('/login/'+S.user.role)}else if(button.dataset.module){location.hash='#projects/'+S.project+'/'+button.dataset.module}else if(button.id==='new-record'){editRecord()}else if(button.dataset.edit){editRecord({...S.records.find(r=>r.id===Number(button.dataset.edit))})}else if(button.dataset.revise){editRecord({...S.records.find(r=>r.id===Number(button.dataset.revise))},null,true)}else if(button.dataset.reviewProject){reviewProposal(Number(button.dataset.reviewProject))}else if(button.dataset.supervisionReview){reviewSupervision(Number(button.dataset.supervisionReview))}else if(button.dataset.useFile){const file=S.files.find(f=>f.id===Number(button.dataset.useFile));editRecord({kind:'submission',title:file.name,body:'',link:file.link,status:teacher()?'active':'pending',feedback:'',due_at:0,progress:0,score:0,criteria:'',assignee_id:0,parent_id:0})}else if(button.dataset.history){const history=await api('/api/records/'+button.dataset.history+'/history');openEditor('Record version history',history.map(v=>`<article class="history"><strong>${h(v.actor)} · ${h(date(v.created_at))}</strong><p>${h(v.record.title)} · ${h(words(v.record.status))}</p><pre>${h(v.record.body)}</pre>${v.record.feedback?`<div class="feedback-box">${h(v.record.feedback)}</div>`:''}</article>`).join('')||'<p>No earlier versions.</p>')}else if(button.id==='remove-profile-photo'){S.profile.photo='';const wrap=document.getElementById('profile-avatar-wrap');if(wrap)wrap.innerHTML=profileAvatar();notice('Photo removed from preview. Save profile to confirm.')}else if(button.id==='read-notifications'){await api('/api/notifications',{});await refresh()}else if(button.dataset.invitation){await api('/api/invitations',{id:Number(button.dataset.invitation),accept:button.dataset.accept==='true'});await refresh()}}catch(error){notice(error.message,true);button.disabled=false}});
+document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;try{if(button.dataset.finalReview){const id=Number(button.dataset.finalReview);const decision=button.dataset.finalDecision;const form=button.closest('.final-submission-review');const reason=String(form?.elements.reason?.value||'').trim();if(decision==='revision'&&reason.length<3)throw Error('Write a correction reason of at least 3 characters before requesting revision.');button.disabled=true;await api('/api/final-submissions/'+id+'/review',{decision,reason});notice(decision==='approve'?'Final submission approved. The student team has been notified.':'Revision requested. The student team has been notified.');await loadFinalSubmissionReviews(document.getElementById('module-body'));}else if(button.dataset.budgetAccept||button.dataset.budgetReject){const id=Number(button.dataset.budgetAccept||button.dataset.budgetReject);const record=await api('/api/research-tools/research-budget?project_id='+encodeURIComponent(S.project));const item=record.find(r=>Number(r.id)===id);if(!item)throw Error('Budget request not found.');const status=button.dataset.budgetAccept?'Approved':'Rejected';const comment=window.prompt(status==='Approved'?'Add an approval comment for the student:':'Explain why this budget request is rejected:');if(comment===null)return;if(!comment.trim()){notice('A review comment is required so the student receives useful feedback.',true);return;}button.disabled=true;await api('/api/supervisor/tool-reviews',{project_id:S.project,feature:'research-budget',record_id:id,status,comment:comment.trim()},'POST');notice(status==='Approved'?'Budget request approved. The student has been notified.':'Budget request rejected. The student has been notified.');await renderModule();}else if(button.classList.contains('reveal-toggle')){const hero=button.closest('.thesis-hero');const open=hero.classList.toggle('is-revealed');button.setAttribute('aria-expanded',String(open));button.textContent=open?'Close supervision details ×':'View supervision details →'}else if(button.hasAttribute('data-logout')){button.disabled=true;await api('/api/logout',{});location.replace('/login/'+S.user.role)}else if(button.dataset.module){location.hash='#projects/'+S.project+'/'+button.dataset.module}else if(button.id==='new-record'){editRecord()}else if(button.dataset.edit){editRecord({...S.records.find(r=>r.id===Number(button.dataset.edit))})}else if(button.dataset.revise){editRecord({...S.records.find(r=>r.id===Number(button.dataset.revise))},null,true)}else if(button.dataset.reviewProject){reviewProposal(Number(button.dataset.reviewProject))}else if(button.dataset.supervisionReview){reviewSupervision(Number(button.dataset.supervisionReview))}else if(button.dataset.useFile){const file=S.files.find(f=>f.id===Number(button.dataset.useFile));editRecord({kind:'submission',title:file.name,body:'',link:file.link,status:teacher()?'active':'pending',feedback:'',due_at:0,progress:0,score:0,criteria:'',assignee_id:0,parent_id:0})}else if(button.dataset.history){const history=await api('/api/records/'+button.dataset.history+'/history');openEditor('Record version history',history.map(v=>`<article class="history"><strong>${h(v.actor)} · ${h(date(v.created_at))}</strong><p>${h(v.record.title)} · ${h(words(v.record.status))}</p><pre>${h(v.record.body)}</pre>${v.record.feedback?`<div class="feedback-box">${h(v.record.feedback)}</div>`:''}</article>`).join('')||'<p>No earlier versions.</p>')}else if(button.id==='remove-profile-photo'){S.profile.photo='';const wrap=document.getElementById('profile-avatar-wrap');if(wrap)wrap.innerHTML=profileAvatar();notice('Photo removed from preview. Save profile to confirm.')}else if(button.id==='read-notifications'){await api('/api/notifications',{});await refresh()}else if(button.dataset.invitation){await api('/api/invitations',{id:Number(button.dataset.invitation),accept:button.dataset.accept==='true'});await refresh()}}catch(error){notice(error.message,true);button.disabled=false}});
 document.addEventListener('submit',async event=>{const form=event.target;if(!['profile-form','permissions-form','invite-form','file-form'].includes(form.id))return;event.preventDefault();const button=event.submitter;button.disabled=true;const data=Object.fromEntries(new FormData(form));try{if(form.id==='profile-form'){for(const name of ['notify_requests','notify_submissions','notify_meetings'])data[name]=form.elements[name].checked;data.photo=S.profile.photo||'';S.profile=await api('/api/researcher-profile',data);notice('Profile and notification settings saved.');renderProfile();}else if(form.id==='permissions-form'){S.permissions=await api('/api/workspace/'+S.project+'/permissions',{can_evaluate:form.elements.can_evaluate.checked,can_extend:form.elements.can_extend.checked});notice('Reviewer responsibilities saved.')}else if(form.id==='invite-form'){const result=await api('/api/workspace/'+S.project+'/members',{email:data.email,action:'invite'});notice(result.message);form.reset()}else if(form.id==='file-form'){const file=form.elements.file.files[0];if(!file||file.size>8*1024*1024)throw Error('Choose a file up to 8 MB.');const result=await api('/api/workspace/'+S.project+'/files',new FormData(form));await loadWorkspace();notice(result.message)}}catch(error){notice(error.message,true)}finally{button.disabled=false}});
 
 window.addEventListener('hashchange',()=>{editor.close();refresh().catch(error=>notice(error.message,true))});

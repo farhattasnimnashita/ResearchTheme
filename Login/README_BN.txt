@@ -1,55 +1,22 @@
-ResearchBridge Landing Page
+ResearchBridge Teacher Dashboard UI + View Logs Patch
 
-ফলাফল:
-http://localhost:8080/ খুললে নতুন পরিচিতি page আসবে।
-Start Here চাপলে /login/student-এ আগের sign-in page আসবে।
-সেখানে Student/Teacher role বেছে নেওয়া যায়।
-Supervisor card-এর button সরাসরি /login/teacher খুলবে।
+এই ZIP-এ শুধু পরিবর্তিত/নতুন ফাইল আছে। ZIP root থেকে project-এর মূল folder-এ extract করুন (যেখানে go.mod আছে), এবং একই relative path-এ replace/merge করতে দিন।
 
-সহজ ইনস্টল:
-১. ZIP extract করুন।
-২. Extract করা folder-এ PowerShell খুলুন (যেখানে Install-Landing.ps1 আছে)।
-৩. চালান:
-   .\Install-Landing.ps1
+এই patch-এর কাজ:
+1) Research Tool Reviews-এর floating review panel এখন শুধু #research-tool-reviews route-এ খোলে; অন্য sidebar section-এ click বা route change হলে বন্ধ হয়।
+2) Teacher Dashboard থেকে Paper Review, Final Submission Review, Evaluation, Final Corrections Review menu সরানো হয়েছে; এই চারটি পুরোনো #tools route সরাসরি খুললেও Teacher-এর কাছে redirect হবে।
+3) Teacher-এর Additional Research Tools-এ View Logs যুক্ত হয়েছে। এটি assigned/delegated project-এর Student-authored workspace, experiment, feedback, research-tool (Dataset Registry ও Budget Tracker-সহ), ethics, change-history ও file-upload entries দেখায়।
+4) API route: GET /api/teacher/student-logs (teacher role only; assigned/delegated project scope enforced server-side).
+5) notification_compat.go রাখা হয়েছে যাতে আগের notification patch-এর legacy helper call থাকলে compile failure না হয়।
 
-আপনার Login folder অন্য জায়গায় হলে:
-   .\Install-Landing.ps1 -LoginPath 'D:\your-project\Login'
+ইনস্টল:
+- আগে project backup নিন।
+- ZIP-টি go.mod-সহ মূল project folder-এ extract করে existing file replace করুন।
+- Server restart করুন: go run .
+- Browser-এ Ctrl+F5 দিন।
+- Teacher Dashboard > Additional research tools > View Logs খুলুন।
 
-Script চালানো blocked হলে policy বদলানোর দরকার নেই; নিচের manual ধাপ করুন।
-
-Manual ইনস্টল:
-১. ZIP-এর Login/web/landing.html আপনার Login/web/ folder-এ রাখুন।
-২. ZIP-এর Login/web/assets/landing.css এবং landing-campus.png আপনার Login/web/assets/ folder-এ রাখুন।
-৩. Login/main.go-তে এই লাইন খুঁজুন:
-   page := "web/index.html"
-
-তার ঠিক নিচে যোগ করুন:
-   if p == "/" {
-       page = "web/landing.html"
-   }
-
-আগে এই অংশ যোগ করা থাকলে দ্বিতীয়বার যোগ করবেন না।
-কোনো পুরোনো main.go বা app.js পুরো replace করতে হবে না।
-
-Server চালু থাকলে তার terminal-এ Ctrl+C, তারপর:
-   gofmt -w main.go
-   go run .
-
-Browser-এ http://localhost:8080/ খুলে Ctrl+Shift+R চাপুন।
-শুধু refresh যথেষ্ট নয়: Go embed-এর জন্য server restart জরুরি।
-
-যাচাই:
-- Homepage-এ sign-in form-এর আগে landing page দেখা যায়।
-- Start Here -> sign-in page।
-- Teacher workspace -> teacher sign-in।
-- How it works -> নিচের research journey section।
-- পুরোনো register/verify/reset/dashboard routes আগের মতো আছে।
-
-এটি আপনার আগে দেওয়া Login(5) code-এর routing অনুযায়ী তৈরি।
-HTML/CSS ও link/static asset checks করা হয়েছে। এই পরিবেশে Go এবং browser runtime দিয়ে চালিয়ে পরীক্ষা করা যায়নি।
-
-অনলাইনে update-এর জন্য repository root থেকে:
-   git add Login/main.go Login/web/landing.html Login/web/assets/landing.css Login/web/assets/landing-campus.png
-   git diff --cached --stat
-   git commit -m "Add ResearchBridge public landing page"
-   git push origin main
+নোট:
+- View Logs হলো project-এর saved student research activity; এটি login history বা browser history নয়।
+- JavaScript syntax checks, gofmt parsing/formatting, ZIP integrity এবং 7টি SQL query-র SQLite schema validation করা হয়েছে।
+- Go dependency download করার জন্য network unavailable থাকায় go test ./... সম্পন্ন করা যায়নি। Live database/notification end-to-end পরীক্ষা আপনার machine-এ করতে হবে।

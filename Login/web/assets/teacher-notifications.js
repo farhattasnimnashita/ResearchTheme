@@ -44,6 +44,11 @@
     link.href = teacherNotificationLink(newest); link.textContent = 'View update →';
     link.addEventListener('click', () => {
       card.remove();
+      if (link.hash.startsWith('#research-tool-reviews')) {
+        // Open the review panel even when the browser is already on this hash
+        // (same-hash clicks do not emit hashchange).
+        window.RBToolReviewPanel?.open();
+      }
       if (location.hash === link.hash && !editor.open) refresh().catch(error => notice(error.message, true));
     });
     const close = document.createElement('button'); close.type = 'button';

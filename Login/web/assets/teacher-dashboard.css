@@ -183,3 +183,15 @@ body.sidebar-collapsed .research-main {
     overflow-x: clip;
   }
 }
+
+/* Student activity log view for supervisors. */
+.student-logs-filters{margin:18px 0 16px;min-width:0}
+.student-logs-filters .grid-two{align-items:end;gap:14px}
+.student-log-results{display:grid;grid-template-columns:1fr;gap:14px;min-width:0}
+.student-log-card{min-width:0;overflow:hidden}
+.student-log-card .card-top{gap:14px;align-items:flex-start}
+.student-log-card h3{overflow-wrap:anywhere}
+.student-log-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.student-log-details summary{cursor:pointer;color:var(--accent);font-weight:700}
+.student-log-details pre{max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+@media(max-width:700px){.student-logs-filters .grid-two{grid-template-columns:1fr}.student-log-card .card-top{flex-direction:column}}

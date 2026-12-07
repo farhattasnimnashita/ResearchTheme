@@ -465,9 +465,9 @@ type WorkspaceRecord struct {
 	UpdatedAt  int64  `json:"updated_at"`
 }
 
-var projectKinds = map[string]bool{"milestone": true, "task": true, "note": true, "submission": true, "feedback": true, "extension": true, "contribution": true, "paper": true, "experiment": true, "meeting": true, "blocker": true, "final_submission": true, "evaluation": true, "correction": true, "mentorship": true, "publication": true, "showcase": true}
+var projectKinds = map[string]bool{"milestone": true, "task": true, "note": true, "submission": true, "feedback": true, "extension": true, "contribution": true, "paper": true, "experiment": true, "meeting": true, "blocker": true, "evaluation": true, "correction": true, "mentorship": true, "publication": true, "showcase": true}
 var globalKinds = map[string]bool{"opportunity": true, "lab": true, "campus_problem": true}
-var studentKinds = map[string]bool{"submission": true, "extension": true, "contribution": true, "paper": true, "experiment": true, "meeting": true, "blocker": true, "final_submission": true, "correction": true, "publication": true, "note": true}
+var studentKinds = map[string]bool{"submission": true, "extension": true, "contribution": true, "paper": true, "experiment": true, "meeting": true, "blocker": true, "correction": true, "publication": true, "note": true}
 var workspaceStatuses = map[string]bool{"pending": true, "planned": true, "active": true, "approved": true, "changes_requested": true, "rejected": true, "completed": true, "scheduled": true, "cancelled": true, "published": true, "closed": true}
 
 func validWebLink(s string) bool {
@@ -528,6 +528,14 @@ func (a *App) saveRecord(w http.ResponseWriter, r *http.Request, u User, pid int
 	in.Body = strings.TrimSpace(in.Body)
 	in.Link = strings.TrimSpace(in.Link)
 	in.Feedback = strings.TrimSpace(in.Feedback)
+	if in.Kind == "milestone" {
+		fail(w, 403, "Milestones must be created and managed through the assigned teacher Milestone Review.")
+		return
+	}
+	if in.Kind == "final_submission" {
+		fail(w, 403, "Final projects must use the versioned Final Submission workflow.")
+		return
+	}
 	if !(pid > 0 && projectKinds[in.Kind] || pid == 0 && globalKinds[in.Kind]) || len(in.Title) < 2 || len(in.Title) > 180 || len(in.Body) > 10000 || len(in.Feedback) > 5000 || len(in.Criteria) > 3000 || !(validWebLink(in.Link) || strings.HasPrefix(in.Link, "/api/files/")) || !workspaceStatuses[in.Status] || in.Progress < 0 || in.Progress > 100 || in.Score < 0 || in.Score > 100 || in.DueAt < 0 {
 		fail(w, 400, "Check the title, status, link, dates and values (0–100).")
 		return

@@ -1,0 +1,69 @@
+
+(function () {
+    "use strict";
+
+    const KEY = "researchbridge-student-theme";
+
+    function initializeTheme() {
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.id = "student-theme-toggle";
+        button.className = "floating-theme";
+        button.setAttribute("aria-pressed", "false");
+
+        let savedTheme = "light";
+
+        try {
+            savedTheme = localStorage.getItem(KEY) || "light";
+        } catch (error) {
+            console.warn("Theme preference unavailable", error);
+        }
+
+        function applyTheme(theme) {
+            document.documentElement.dataset.theme = theme;
+
+            const dark = theme === "dark";
+
+            button.textContent = dark
+                ? "☀ Light mode"
+                : "☾ Dark mode";
+
+            button.setAttribute(
+                "aria-label",
+                dark ? "Switch to light mode" : "Switch to dark mode"
+            );
+
+            button.setAttribute("aria-pressed", String(dark));
+        }
+
+        applyTheme(savedTheme);
+
+        button.addEventListener("click", function () {
+            const current =
+                document.documentElement.dataset.theme;
+
+            const next = current === "dark" ? "light" : "dark";
+
+            applyTheme(next);
+
+            try {
+                localStorage.setItem(KEY, next);
+            } catch (error) {
+                console.warn("Could not save theme", error);
+            }
+        });
+
+        document.body.appendChild(button);
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener(
+            "DOMContentLoaded",
+            initializeTheme,
+            { once: true }
+        );
+    } else {
+        initializeTheme();
+    }
+})();

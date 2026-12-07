@@ -41,6 +41,17 @@ func TestResearchEthicsSupervisorReviewFlow(t *testing.T) {
 	}, studentCookie)
 	expect(t, request, 200)
 
+	var studentRequestNotices, teacherRequestNotices int
+	if err := a.db.QueryRow("SELECT COUNT(*) FROM workspace_notifications WHERE user_id=(SELECT id FROM users WHERE email=?) AND project_id=? AND kind='ethics_review'", "ethics-student@example.com", projectID).Scan(&studentRequestNotices); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.QueryRow("SELECT COUNT(*) FROM workspace_notifications WHERE user_id=(SELECT id FROM users WHERE email=?) AND project_id=? AND kind='ethics_review'", "ethics-teacher@example.com", projectID).Scan(&teacherRequestNotices); err != nil {
+		t.Fatal(err)
+	}
+	if studentRequestNotices != 1 || teacherRequestNotices != 1 {
+		t.Fatalf("ethics request must notify both student and teacher dashboards; student=%d teacher=%d", studentRequestNotices, teacherRequestNotices)
+	}
+
 	teacherGet := call(t, a, http.MethodGet, "/api/research-ethics", nil, teacherCookie)
 	expect(t, teacherGet, 200)
 	if !strings.Contains(teacherGet.Body.String(), `"supervisor_review_status":"Pending"`) {
@@ -53,6 +64,13 @@ func TestResearchEthicsSupervisorReviewFlow(t *testing.T) {
 		"supervisor_comment":       "Clarify how consent will be recorded.",
 	}, teacherCookie)
 	expect(t, teacherReview, 200)
+	var feedbackNotices int
+	if err := a.db.QueryRow("SELECT COUNT(*) FROM workspace_notifications WHERE user_id=(SELECT id FROM users WHERE email=?) AND project_id=? AND kind='ethics_review'", "ethics-student@example.com", projectID).Scan(&feedbackNotices); err != nil {
+		t.Fatal(err)
+	}
+	if feedbackNotices != 2 {
+		t.Fatalf("teacher feedback must create a student notification, got %d total ethics notifications", feedbackNotices)
+	}
 
 	studentGet := call(t, a, http.MethodGet, "/api/research-ethics", nil, studentCookie)
 	expect(t, studentGet, 200)

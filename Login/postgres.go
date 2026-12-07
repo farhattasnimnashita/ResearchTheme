@@ -160,6 +160,14 @@ func openPostgresSchema(connection, schema string) (*Database, error) {
 		db.Close()
 		return nil, errors.New("could not initialize supervisor research tool reviews")
 	}
+	if err := migrateMilestonesMeetings(database); err != nil {
+		db.Close()
+		return nil, errors.New("could not initialize milestone and meeting workflow")
+	}
+	if err := migrateFinalSubmissions(database); err != nil {
+		db.Close()
+		return nil, errors.New("could not initialize final submission workflow")
+	}
 	if err := migrateChat(database); err != nil {
 		db.Close()
 		return nil, errors.New("could not initialize project communication")

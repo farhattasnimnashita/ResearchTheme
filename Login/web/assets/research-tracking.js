@@ -330,6 +330,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             titleWrap.append(el("span", "tracking-card-eyebrow", record.run_date || "Run date not set"), el("h3", "", record.experiment_name || "Untitled experiment"));
             heading.append(titleWrap, el("span", "tracking-state-pill", record.dataset_version || "Dataset not linked"));
             card.appendChild(heading);
+            const reviewStatus = record.supervisor_review_status || "Not requested";
+            card.append(el("span", "tracking-state-pill", `Supervisor review · ${reviewStatus}`));
             card.append(el("p", "tracking-result-highlight", record.result_summary || "No result summary recorded."));
             if (Number.isFinite(Number(record.accuracy)) && Number(record.accuracy) >= 0) card.append(el("div", "tracking-accuracy-chip", `Accuracy · ${Number(record.accuracy).toFixed(2)}%`));
             const meta = el("div", "tracking-experiment-meta");
@@ -352,7 +354,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             card.appendChild(details);
             appendSupervisorReview(card, record, "experiment-reproducibility");
             const actions = el("div", "tracking-actions");
-            actions.append(actionButton("Edit run", "edit-experiment", record.id, "tracking-small-action"), actionButton("Delete", "delete-experiment", record.id, "tracking-small-action is-danger"));
+            const requestLabel = reviewStatus === "Pending" ? "Review request pending" : "Submit for Review";
+            const requestButton = actionButton(requestLabel, "request-experiment-review", record.id, "tracking-small-action");
+            const editButton = actionButton("Edit run", "edit-experiment", record.id, "tracking-small-action");
+            const deleteButton = actionButton("Delete", "delete-experiment", record.id, "tracking-small-action is-danger");
+            requestButton.disabled = reviewStatus === "Pending";
+            editButton.disabled = reviewStatus === "Pending";
+            deleteButton.disabled = reviewStatus === "Pending";
+            if (reviewStatus === "Pending") requestButton.title = "Your assigned supervisor has been notified. Editing and deleting are locked until the review is complete.";
+            actions.append(requestButton, editButton, deleteButton);
             card.appendChild(actions);
             list.appendChild(card);
         });
@@ -572,7 +582,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!button) return;
         const record = experiments.find(item => Number(item.id) === Number(button.dataset.id));
         if (!record) return;
-        if (button.dataset.action === "edit-experiment") {
+        if (button.dataset.action === "request-experiment-review") {
+            if (record.supervisor_review_status === "Pending") return;
+            if (!window.confirm("Send this saved experiment record to your assigned supervisor for review?")) return;
+            button.disabled = true;
+            try {
+                const result = await api("/api/experiment-reproducibility", "POST", {
+                    action: "request_review",
+                    id: Number(record.id),
+                    project_id: Number(record.project_id)
+                });
+                await loadRecords();
+                setWorkspaceStatus("experiment-workspace-status", result.message || "Experiment submitted for supervisor review.");
+            } catch (error) {
+                setWorkspaceStatus("experiment-workspace-status", error.message || "Could not submit experiment for review.", true);
+                button.disabled = false;
+            }
+        } else if (button.dataset.action === "edit-experiment") {
             setFormValues(experimentForm, record, experimentFields);
             $("experiment-project").value = String(record.project_id);
             experimentCancel.hidden = false;

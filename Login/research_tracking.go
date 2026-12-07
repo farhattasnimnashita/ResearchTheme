@@ -10,23 +10,28 @@ import (
 )
 
 type experimentRecord struct {
-	ID             int64   `json:"id"`
-	ProjectID      int64   `json:"project_id"`
-	ProjectTitle   string  `json:"project_title"`
-	ExperimentName string  `json:"experiment_name"`
-	Hypothesis     string  `json:"hypothesis"`
-	RunDate        string  `json:"run_date"`
-	Protocol       string  `json:"protocol"`
-	DatasetVersion string  `json:"dataset_version"`
-	CodeLink       string  `json:"code_link"`
-	Environment    string  `json:"environment"`
-	Parameters     string  `json:"parameters"`
-	RandomSeed     string  `json:"random_seed"`
-	Accuracy       float64 `json:"accuracy"`
-	ResultSummary  string  `json:"result_summary"`
-	ArtifactLink   string  `json:"artifact_link"`
-	Notes          string  `json:"notes"`
-	CreatedAt      int64   `json:"created_at"`
+	ID                     int64   `json:"id"`
+	ProjectID              int64   `json:"project_id"`
+	ProjectTitle           string  `json:"project_title"`
+	StudentName            string  `json:"student_name"`
+	Action                 string  `json:"action,omitempty"`
+	SupervisorReviewStatus string  `json:"supervisor_review_status"`
+	SupervisorRequestedAt  int64   `json:"supervisor_requested_at"`
+	SupervisorReviewedAt   int64   `json:"supervisor_reviewed_at"`
+	ExperimentName         string  `json:"experiment_name"`
+	Hypothesis             string  `json:"hypothesis"`
+	RunDate                string  `json:"run_date"`
+	Protocol               string  `json:"protocol"`
+	DatasetVersion         string  `json:"dataset_version"`
+	CodeLink               string  `json:"code_link"`
+	Environment            string  `json:"environment"`
+	Parameters             string  `json:"parameters"`
+	RandomSeed             string  `json:"random_seed"`
+	Accuracy               float64 `json:"accuracy"`
+	ResultSummary          string  `json:"result_summary"`
+	ArtifactLink           string  `json:"artifact_link"`
+	Notes                  string  `json:"notes"`
+	CreatedAt              int64   `json:"created_at"`
 }
 
 type feedbackRecord struct {
@@ -72,6 +77,9 @@ func migrateResearchTracking(db *Database) error {
 			result_summary TEXT NOT NULL,
 			artifact_link TEXT NOT NULL DEFAULT '',
 			notes TEXT NOT NULL DEFAULT '',
+			supervisor_review_status TEXT NOT NULL DEFAULT 'Not requested',
+			supervisor_requested_at BIGINT NOT NULL DEFAULT 0,
+			supervisor_reviewed_at BIGINT NOT NULL DEFAULT 0,
 			created_at BIGINT NOT NULL,
 			updated_at BIGINT NOT NULL
 		)`,
@@ -104,8 +112,18 @@ func migrateResearchTracking(db *Database) error {
 		}
 	}
 	// Upgrade databases created before accuracy tracking was introduced.
-	if _, err := db.Exec(`ALTER TABLE experiment_reproducibility_records ADD COLUMN accuracy REAL NOT NULL DEFAULT -1`); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") && !strings.Contains(strings.ToLower(err.Error()), "already exists") {
-		return err
+	for _, column := range []struct{ name, definition string }{
+		{"accuracy", "REAL NOT NULL DEFAULT -1"},
+		{"supervisor_review_status", "TEXT NOT NULL DEFAULT 'Not requested'"},
+		{"supervisor_requested_at", "BIGINT NOT NULL DEFAULT 0"},
+		{"supervisor_reviewed_at", "BIGINT NOT NULL DEFAULT 0"},
+	} {
+		if _, err := db.Exec(`ALTER TABLE experiment_reproducibility_records ADD COLUMN ` + column.name + ` ` + column.definition); err != nil {
+			message := strings.ToLower(err.Error())
+			if !strings.Contains(message, "duplicate column") && !strings.Contains(message, "already exists") {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -203,12 +221,14 @@ func (a *App) listResearchTracking(w http.ResponseWriter, u User, kind string) {
 
 	if kind == "experiment" {
 		rows, err := a.db.Query(`
-			SELECT x.id, x.project_id, p.title, x.experiment_name,
-				x.hypothesis, x.run_date, x.protocol, x.dataset_version,
+			SELECT x.id, x.project_id, p.title, s.name,
+				x.supervisor_review_status, x.supervisor_requested_at, x.supervisor_reviewed_at,
+				x.experiment_name, x.hypothesis, x.run_date, x.protocol, x.dataset_version,
 				x.code_link, x.environment, x.parameters, x.random_seed, x.accuracy,
 				x.result_summary, x.artifact_link, x.notes, x.created_at
 			FROM experiment_reproducibility_records x
 			JOIN projects p ON p.id = x.project_id
+			JOIN users s ON s.id = p.student_id
 			WHERE `+condition+`
 			ORDER BY x.created_at DESC, x.id DESC
 		`, args...)
@@ -222,7 +242,8 @@ func (a *App) listResearchTracking(w http.ResponseWriter, u User, kind string) {
 		for rows.Next() {
 			var item experimentRecord
 			if err := rows.Scan(
-				&item.ID, &item.ProjectID, &item.ProjectTitle,
+				&item.ID, &item.ProjectID, &item.ProjectTitle, &item.StudentName,
+				&item.SupervisorReviewStatus, &item.SupervisorRequestedAt, &item.SupervisorReviewedAt,
 				&item.ExperimentName, &item.Hypothesis, &item.RunDate,
 				&item.Protocol, &item.DatasetVersion, &item.CodeLink,
 				&item.Environment, &item.Parameters, &item.RandomSeed, &item.Accuracy,
@@ -285,6 +306,15 @@ func (a *App) saveExperimentRecord(w http.ResponseWriter, r *http.Request, u Use
 	if !decode(w, r, &in) {
 		return
 	}
+	in.Action = strings.TrimSpace(in.Action)
+	if in.Action == "request_review" {
+		a.requestExperimentSupervisorReview(w, u, in)
+		return
+	}
+	if u.Role != "student" {
+		fail(w, 403, "Only students can create or edit experiment records.")
+		return
+	}
 
 	in.ExperimentName = strings.TrimSpace(in.ExperimentName)
 	in.Hypothesis = strings.TrimSpace(in.Hypothesis)
@@ -331,11 +361,25 @@ func (a *App) saveExperimentRecord(w http.ResponseWriter, r *http.Request, u Use
 
 	now := time.Now().Unix()
 	if in.ID > 0 {
+		var currentReviewStatus string
+		if err := a.db.QueryRow(`SELECT supervisor_review_status FROM experiment_reproducibility_records WHERE id=? AND project_id=?`, in.ID, in.ProjectID).Scan(&currentReviewStatus); err != nil {
+			if err == sql.ErrNoRows {
+				fail(w, 404, "Experiment record not found.")
+			} else {
+				fail(w, 500, "Could not check the experiment review status.")
+			}
+			return
+		}
+		if currentReviewStatus == "Pending" {
+			fail(w, 409, "This experiment is awaiting supervisor review. Wait for feedback before editing it.")
+			return
+		}
 		result, err := a.db.Exec(`
 			UPDATE experiment_reproducibility_records
 			SET experiment_name=?, hypothesis=?, run_date=?, protocol=?,
 				dataset_version=?, code_link=?, environment=?, parameters=?,
 				random_seed=?, accuracy=?, result_summary=?, artifact_link=?, notes=?,
+				supervisor_review_status='Not requested', supervisor_requested_at=0, supervisor_reviewed_at=0,
 				updated_at=?
 			WHERE id=? AND project_id=?
 		`, in.ExperimentName, in.Hypothesis, in.RunDate, in.Protocol,
@@ -370,6 +414,79 @@ func (a *App) saveExperimentRecord(w http.ResponseWriter, r *http.Request, u Use
 		return
 	}
 	reply(w, 201, map[string]any{"id": id, "message": "Experiment saved."})
+}
+
+func (a *App) requestExperimentSupervisorReview(w http.ResponseWriter, u User, in experimentRecord) {
+	if u.Role != "student" {
+		fail(w, 403, "Only students can request experiment review.")
+		return
+	}
+	if in.ID <= 0 || in.ProjectID <= 0 {
+		fail(w, 400, "Choose a saved experiment record and research project.")
+		return
+	}
+	allowed, err := a.trackingProjectAccess(in.ProjectID, u)
+	if err != nil {
+		fail(w, 500, "Could not check project access.")
+		return
+	}
+	if !allowed {
+		fail(w, 403, "You do not have access to this research project.")
+		return
+	}
+	var teacherID int64
+	var projectTitle string
+	var experimentName string
+	var status string
+	err = a.db.QueryRow(`SELECT COALESCE(p.teacher_id,0),p.title,x.experiment_name,x.supervisor_review_status
+		FROM experiment_reproducibility_records x JOIN projects p ON p.id=x.project_id
+		WHERE x.id=? AND x.project_id=?`, in.ID, in.ProjectID).Scan(&teacherID, &projectTitle, &experimentName, &status)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			fail(w, 404, "Saved experiment record not found.")
+		} else {
+			fail(w, 500, "Could not load the experiment record.")
+		}
+		return
+	}
+	if teacherID <= 0 {
+		fail(w, 409, "Assign a supervisor to this project before requesting experiment review.")
+		return
+	}
+	if status == "Pending" {
+		fail(w, 409, "This experiment is already waiting for supervisor review.")
+		return
+	}
+	tx, txErr := a.db.Begin()
+	if txErr != nil {
+		fail(w, 500, "Could not start the experiment review request.")
+		return
+	}
+	now := time.Now().Unix()
+	result, txErr := tx.Exec(`UPDATE experiment_reproducibility_records
+		SET supervisor_review_status='Pending',supervisor_requested_at=?,supervisor_reviewed_at=0,updated_at=?
+		WHERE id=? AND project_id=? AND supervisor_review_status<>'Pending'`, now, now, in.ID, in.ProjectID)
+	if txErr != nil {
+		_ = tx.Rollback()
+		fail(w, 500, "Could not submit the experiment for supervisor review.")
+		return
+	}
+	if changed, _ := result.RowsAffected(); changed == 0 {
+		_ = tx.Rollback()
+		fail(w, 409, "This experiment is already waiting for supervisor review.")
+		return
+	}
+	message := "Experiment review requested for " + projectTitle + " — " + experimentName
+	if txErr = insertWorkspaceNotification(tx, teacherID, in.ProjectID, "experiment_review", message); txErr != nil {
+		_ = tx.Rollback()
+		fail(w, 500, "Could not notify the assigned supervisor. The experiment was not submitted.")
+		return
+	}
+	if txErr = tx.Commit(); txErr != nil {
+		fail(w, 500, "Could not commit the experiment review request.")
+		return
+	}
+	reply(w, 200, map[string]any{"message": "Experiment submitted to your assigned supervisor and notification sent.", "id": in.ID, "status": "Pending"})
 }
 
 func (a *App) saveFeedbackRecord(w http.ResponseWriter, r *http.Request, u User) {
@@ -514,6 +631,17 @@ func (a *App) deleteResearchTracking(w http.ResponseWriter, r *http.Request, u U
 	if !allowed {
 		fail(w, 403, "You do not have access to this record.")
 		return
+	}
+	if kind == "experiment" {
+		var reviewStatus string
+		if err := a.db.QueryRow(`SELECT supervisor_review_status FROM experiment_reproducibility_records WHERE id=? AND project_id=?`, id, projectID).Scan(&reviewStatus); err != nil {
+			fail(w, 500, "Could not check the experiment review status.")
+			return
+		}
+		if reviewStatus == "Pending" {
+			fail(w, 409, "This experiment is awaiting supervisor review and cannot be deleted yet.")
+			return
+		}
 	}
 
 	if _, err := a.db.Exec("DELETE FROM "+table+" WHERE id=? AND project_id=?", id, projectID); err != nil {

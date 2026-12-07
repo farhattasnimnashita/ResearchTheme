@@ -45,7 +45,7 @@ func (a *App) workspaceFiles(w http.ResponseWriter, r *http.Request) {
 		ext := strings.ToLower(filepath.Ext(name))
 
 		allowed := map[string]bool{
-			".pdf": true, ".docx": true, ".pptx": true,
+			".pdf": true, ".docx": true, ".ppt": true, ".pptx": true,
 			".xlsx": true, ".zip": true, ".txt": true,
 			".md": true, ".csv": true, ".png": true,
 			".jpg": true, ".jpeg": true, ".go": true,
@@ -144,7 +144,9 @@ func (a *App) workspaceFiles(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		a.notifyProject(pid, u.ID, "submission", "File uploaded: "+name)
+		if r.FormValue("silent") != "1" {
+			a.notifyProject(pid, u.ID, "submission", "File uploaded: "+name)
+		}
 
 		reply(w, 201, map[string]any{
 			"id":      id,

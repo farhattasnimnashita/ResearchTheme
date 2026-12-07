@@ -94,6 +94,8 @@ func TestWorkspaceAuthorizationAndVersionReviews(t *testing.T) {
 	expect(t, call(t, a, "GET", path+"/records", nil, nil), 401)
 	expect(t, call(t, a, "GET", path+"/records", nil, outsider), 403)
 	expect(t, call(t, a, "POST", path+"/records", WorkspaceRecord{Kind: "milestone", Title: "First stage", Status: "approved"}, owner), 403)
+	expect(t, call(t, a, "POST", path+"/records", WorkspaceRecord{Kind: "final_submission", Title: "Bypass final package", Status: "pending"}, owner), 403)
+	expect(t, call(t, a, "POST", path+"/records", WorkspaceRecord{Kind: "milestone", Title: "Teacher generic bypass", Status: "planned"}, teacher), 403)
 	submission := saveRecordTest(t, a, owner, id, WorkspaceRecord{Kind: "submission", Title: "First report", Body: "Original student report", Status: "approved", Score: 100, Feedback: "forged"})
 	if submission.Status != "pending" || submission.Score != 0 || submission.Feedback != "" {
 		t.Fatal("student self-approved work")
@@ -257,6 +259,9 @@ func TestAllResearchModulesPersistAndMigrationRepeats(t *testing.T) {
 	for kind := range projectKinds {
 		// This test exercises the full module catalogue, not the shared API rate limit.
 		a.limits = nil
+		if kind == "milestone" {
+			continue // milestones use the dedicated teacher Milestone Review API
+		}
 		record := WorkspaceRecord{Kind: kind, Title: "Saved " + kind + " record", Body: "Research notes and review details", Status: "active", Criteria: "Evidence and method", Score: 60, Progress: 25}
 		if kind == "meeting" {
 			record.DueAt = time.Now().Add(24 * time.Hour).Unix()
@@ -274,14 +279,14 @@ func TestAllResearchModulesPersistAndMigrationRepeats(t *testing.T) {
 	}
 	var n int
 	a.db.QueryRow("SELECT COUNT(*) FROM workspace_records WHERE project_id=?", id).Scan(&n)
-	if n != len(projectKinds) {
+	if n != len(projectKinds)-1 {
 		t.Fatal("migration deleted module records")
 	}
 	w := call(t, a, "GET", "/api/workspace/"+itoa(id)+"/records", nil, owner)
 	expect(t, w, 200)
 	var records []WorkspaceRecord
 	json.Unmarshal(w.Body.Bytes(), &records)
-	if len(records) != len(projectKinds) {
+	if len(records) != len(projectKinds)-1 {
 		t.Fatal("student cannot read saved project modules")
 	}
 }

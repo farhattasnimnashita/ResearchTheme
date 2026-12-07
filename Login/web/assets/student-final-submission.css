@@ -1,0 +1,42 @@
+.rb-final-submission{--final-ink:#35151d;--final-muted:#78666b;--final-border:#eadde0;--final-soft:#fff8f4;color:var(--final-ink);display:grid;gap:22px}
+.rb-final-hero,.rb-final-eligibility,.rb-final-decision,.rb-final-form-section,.rb-final-history,.rb-final-version,.rb-final-empty{background:#fff;border:1px solid var(--final-border);border-radius:20px;padding:clamp(18px,3vw,28px);box-shadow:0 12px 34px rgba(67,13,24,.055)}
+.rb-final-hero{background:linear-gradient(135deg,#fff8f4 0%,#fff 72%);border-color:#ead6da}
+.rb-final-eyebrow{margin:0 0 8px;color:#94445c;font-size:.72rem;font-weight:800;letter-spacing:.14em}
+.rb-final-hero h2{margin:0 0 8px;font-size:clamp(1.65rem,3vw,2.25rem);color:#430d18}
+.rb-final-hero>p:not(.rb-final-eyebrow){max-width:760px;color:var(--final-muted);line-height:1.65;margin:0}
+.rb-final-project-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.rb-final-project-meta>div{min-width:0;padding:14px;border:1px solid var(--final-border);border-radius:13px;background:#fff}
+.rb-final-project-meta small,.rb-final-field>span{display:block;color:var(--final-muted);font-size:.76rem}
+.rb-final-project-meta strong{display:block;margin-top:5px;overflow-wrap:anywhere;font-size:.94rem}
+.rb-final-project-picker{display:flex;align-items:center;gap:12px;margin-top:18px;font-weight:700}
+.rb-final-project-picker select{max-width:460px;min-width:220px;padding:10px 12px;border:1px solid var(--final-border);border-radius:10px;background:#fff;color:var(--final-ink)}
+.rb-final-eligibility-head,.rb-final-section-heading,.rb-final-decision-head,.rb-final-version-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.rb-final-eligibility h3,.rb-final-section-heading h3,.rb-final-decision h3{margin:0;color:#430d18;font-size:1.25rem}
+.rb-final-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.rb-final-stats>div{background:var(--final-soft);border:1px solid #f0e4e4;border-radius:14px;padding:15px;display:flex;flex-direction:column;gap:5px}
+.rb-final-stats strong{font-size:1.75rem;color:#68152b;font-variant-numeric:tabular-nums}
+.rb-final-stats span,.rb-final-muted{font-size:.82rem;color:var(--final-muted)}
+.rb-final-eligibility-message{margin:0;padding:13px 15px;background:#fbf2ed;border-radius:12px;color:#5b343d;line-height:1.55}
+.rb-final-status{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;padding:7px 12px;font-size:.76rem;font-weight:800;white-space:nowrap;background:#f3edf0;color:#6e5360}
+.rb-final-status.is-approved{background:#e8f4ed;color:#236345}.rb-final-status.is-pending{background:#fff2db;color:#81550b}.rb-final-status.is-revision{background:#fce9e9;color:#963a43}
+.rb-final-decision{border-left:4px solid #94445c}.rb-final-decision>p{color:var(--final-muted)}
+.rb-final-correction{padding:13px 15px;background:#fff3f0;border:1px solid #f0d8d4;border-radius:12px;color:#70333b}.rb-final-correction p{margin:5px 0 0;white-space:pre-wrap}
+.rb-final-hint{font-weight:700;color:#68152b}
+.rb-final-form-section{padding:clamp(18px,3vw,28px)}
+.rb-final-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.rb-final-field{display:block;min-width:0;padding:14px;border:1px solid var(--final-border);border-radius:13px;background:#fff;font-weight:750;color:#4a252e}
+.rb-final-field>span{margin:4px 0 10px;font-weight:400}
+.rb-final-field input:not([type=file]),.rb-final-field textarea{display:block;width:100%;margin-top:8px;padding:11px 12px;border:1px solid #dfcdd2;border-radius:9px;background:#fff;color:#34141c;font:inherit;font-weight:400;box-sizing:border-box}
+.rb-final-field input[type=file]{display:block;width:100%;max-width:100%;margin-top:12px;font-size:.86rem}
+.rb-final-field textarea{resize:vertical;line-height:1.5}
+.rb-final-field-wide{grid-column:1/-1}
+.rb-final-file{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:#fbf7f5;min-width:0}
+.rb-final-file-icon{font-size:1.25rem;color:#94445c}.rb-final-file div{min-width:0;display:grid;gap:3px}.rb-final-file strong{font-size:.78rem}.rb-final-file a{font-size:.82rem;overflow-wrap:anywhere;color:#68152b}
+.rb-final-form-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:2px}
+.rb-final-primary,.rb-final-secondary{border:0;border-radius:10px;padding:12px 17px;font-weight:800;cursor:pointer}
+.rb-final-primary{background:#68152b;color:#fff}.rb-final-secondary{background:#f4e9eb;color:#68152b;border:1px solid #e7d4d9}
+.rb-final-primary:disabled,.rb-final-secondary:disabled{opacity:.45;cursor:not-allowed}
+.rb-final-form-note,.rb-final-message{grid-column:1/-1;margin:0;color:var(--final-muted);font-size:.85rem;line-height:1.5}.rb-final-message.is-error{color:#a32735;font-weight:700}
+.rb-final-locked,.rb-final-error{padding:14px;border-radius:12px;background:#fff2e8;color:#7a3d18;font-weight:700}
+.rb-final-history{display:grid;gap:15px}.rb-final-version{padding:18px;box-shadow:none}.rb-final-version-head{align-items:flex-start}.rb-final-version-number{font-size:.68rem;font-weight:900;letter-spacing:.12em;color:#94445c}.rb-final-version h4{margin:5px 0;font-size:1rem}.rb-final-version-head p,.rb-final-review-meta{margin:0;color:var(--final-muted);font-size:.82rem}.rb-final-abstract{line-height:1.6;white-space:pre-wrap}.rb-final-version a{color:#68152b;overflow-wrap:anywhere}.rb-final-file-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rb-final-empty{color:var(--final-muted)}.rb-final-empty strong{color:#430d18}.rb-final-empty p{margin-bottom:0;line-height:1.55}.rb-final-loading{padding:22px;border:1px dashed var(--final-border);border-radius:14px;color:var(--final-muted)}
+@media(max-width:760px){.rb-final-project-meta{grid-template-columns:1fr}.rb-final-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rb-final-form{grid-template-columns:1fr}.rb-final-field-wide,.rb-final-form-actions,.rb-final-form-note,.rb-final-message{grid-column:1}.rb-final-file-grid{grid-template-columns:1fr}.rb-final-project-picker{align-items:flex-start;flex-direction:column}.rb-final-project-picker select{max-width:none;width:100%;box-sizing:border-box}.rb-final-eligibility-head,.rb-final-section-heading,.rb-final-decision-head{align-items:flex-start;flex-direction:column}}

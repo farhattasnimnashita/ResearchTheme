@@ -105,38 +105,63 @@ func (a *App) supervisorToolReviews(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		now := time.Now().Unix()
-		if _, err = a.db.Exec(`INSERT INTO supervisor_tool_reviews(project_id,feature_key,record_id,teacher_id,status,comment,created_at) VALUES(?,?,?,?,?,?,?)`, in.ProjectID, in.Feature, in.RecordID, u.ID, in.Status, in.Comment, now); err != nil {
+		tx, txErr := a.db.Begin()
+		if txErr != nil {
+			fail(w, 500, "Could not start supervisor review.")
+			return
+		}
+		defer tx.Rollback()
+		if _, txErr = tx.Exec(`INSERT INTO supervisor_tool_reviews(project_id,feature_key,record_id,teacher_id,status,comment,created_at) VALUES(?,?,?,?,?,?,?)`, in.ProjectID, in.Feature, in.RecordID, u.ID, in.Status, in.Comment, now); txErr != nil {
 			fail(w, 500, "Could not save supervisor review.")
 			return
 		}
 		if (in.Feature == "research-budget" || in.Feature == "dataset-registry") &&
-			(in.Status == "Approved" || in.Status == "Rejected" || (in.Feature == "dataset-registry" && in.Status == "Changes Requested")) {
+			(in.Status == "Approved" || in.Status == "Rejected" || in.Status == "Changes Requested") {
 			var raw string
-			if a.db.QueryRow(`SELECT fields_json FROM research_tool_records WHERE id=? AND project_id=? AND feature_key=?`, in.RecordID, in.ProjectID, in.Feature).Scan(&raw) == nil {
-				fields := map[string]string{}
-				if json.Unmarshal([]byte(raw), &fields) == nil {
-					fields["approval_status"] = in.Status
-					if updated, marshalErr := json.Marshal(fields); marshalErr == nil {
-						_, _ = a.db.Exec(`UPDATE research_tool_records SET fields_json=?,updated_at=? WHERE id=? AND project_id=? AND feature_key=?`, string(updated), now, in.RecordID, in.ProjectID, in.Feature)
-					}
-				}
+			if txErr = tx.QueryRow(`SELECT fields_json FROM research_tool_records WHERE id=? AND project_id=? AND feature_key=?`, in.RecordID, in.ProjectID, in.Feature).Scan(&raw); txErr != nil {
+				fail(w, 500, "Could not load the original approval request.")
+				return
+			}
+			fields := map[string]string{}
+			if json.Unmarshal([]byte(raw), &fields) != nil {
+				fail(w, 500, "The saved approval request is invalid.")
+				return
+			}
+			fields["approval_status"] = in.Status
+			updated, marshalErr := json.Marshal(fields)
+			if marshalErr != nil {
+				fail(w, 500, "Could not encode the approval decision.")
+				return
+			}
+			if _, txErr = tx.Exec(`UPDATE research_tool_records SET fields_json=?,updated_at=? WHERE id=? AND project_id=? AND feature_key=?`, string(updated), now, in.RecordID, in.ProjectID, in.Feature); txErr != nil {
+				fail(w, 500, "Could not update the approval status.")
+				return
 			}
 		}
-		message := "Your supervisor reviewed a research tool record (" + in.Feature + "): " + in.Status
+		label := in.Feature
+		switch in.Feature {
+		case "dataset-registry":
+			label = "Dataset Registry"
+		case "research-budget":
+			label = "Research Budget Tracker"
+		case "experiment-reproducibility":
+			label = "Experiment Reproducibility"
+		case "feedback-resolution":
+			label = "Feedback Resolution Tracker"
+		case "risk-decision-log":
+			label = "Risk Register & Decision Log"
+		}
+		message := "Your supervisor reviewed " + label + ": " + in.Status
 		if in.Comment != "" {
 			message += ". Feedback: " + in.Comment
 		}
-		notifyEthicsUser(a.db, studentID, in.ProjectID, "supervisor_tool_review", message)
-		// Notify every additional student team member as well.
-		rows, qerr := a.db.Query(`SELECT user_id FROM team_members WHERE project_id=? AND user_id<>?`, in.ProjectID, studentID)
-		if qerr == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var memberID int64
-				if rows.Scan(&memberID) == nil {
-					notifyEthicsUser(a.db, memberID, in.ProjectID, "supervisor_tool_review", message)
-				}
-			}
+		if txErr = notifyProjectReviewParticipants(tx, in.ProjectID, in.Feature, message, u.ID); txErr != nil {
+			fail(w, 500, "Could not create student feedback notifications.")
+			return
+		}
+		if txErr = tx.Commit(); txErr != nil {
+			fail(w, 500, "Could not complete the supervisor review.")
+			return
 		}
 		reply(w, 201, map[string]any{"message": "Supervisor review saved and student notification created."})
 		return
@@ -198,6 +223,9 @@ func (a *App) supervisorToolReviewQueue(w http.ResponseWriter, r *http.Request) 
 		}
 		fields := map[string]string{}
 		_ = json.Unmarshal([]byte(raw), &fields)
+		if (feature == "dataset-registry" || feature == "research-budget") && fields["approval_status"] != "Pending" {
+			continue
+		}
 		out = append(out, map[string]any{"id": id, "project_id": pid, "project_title": project, "student_name": student, "feature": feature, "title": title, "fields": fields, "created_at": created})
 	}
 	rows.Close()

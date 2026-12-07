@@ -15,7 +15,8 @@
 
 <link rel="stylesheet" href="/assets/ethics.css">
 <link rel="stylesheet" href="/assets/advanced-research.css?v=20261127-portal">
-
+<link rel="stylesheet"
+      href="/assets/student-theme.css?v=1">
 </head>
 
 <body>
@@ -37,7 +38,7 @@
             <a href="#supervisor">Supervisor</a>
             <a href="#proposal">Proposal</a>
             <a href="#milestones">Milestones</a>
-            <a href="#files">Files & Feedback</a>
+            <a href="#final-submission">Final Submission</a>
             <a href="#meetings">Meetings</a>
             <p class="menu-title">RESEARCH TOOLS</p>
 
@@ -242,8 +243,8 @@
                             No feedback yet. After submitting your work,
                             you can read your supervisor's comments here.
                         </p>
-                        <a href="#files" class="text-link">
-                            Files & Feedback →
+                        <a href="#feedback-resolution" class="text-link">
+                            Open feedback tracker →
                         </a>
                     </article>
 
@@ -665,60 +666,46 @@
     </article>
 </section>
 
-        <!-- Milestones -->
+        <!-- Milestones: live project progress -->
         <section id="milestones" class="page" hidden>
-            <article class="card">
-                <h2>Milestones</h2>
-                <div class="empty">
-                    <h3>No milestones yet</h3>
-                    <p>
-                        Assigned tasks, deadlines and approval status
-                        will appear here.
-                    </p>
-                </div>
-            </article>
+            <div class="rb-workspace-heading">
+                <div><p class="rb-kicker">PROJECT ROADMAP</p><h2>Milestones & Tasks</h2><p>Track your team's progress, upcoming deadlines and completed research stages.</p></div>
+                <a class="rb-outline-link" href="#team">View team →</a>
+            </div>
+            <div id="milestone-overview" class="rb-milestone-overview" aria-live="polite">
+                <div class="rb-progress-visual"><div class="rb-ring-wrap"><svg viewBox="0 0 100 100" role="img" aria-label="Milestone completion progress"><circle class="rb-ring-track" cx="50" cy="50" r="40"></circle><circle id="milestone-ring" class="rb-ring-value" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle></svg><strong id="milestone-percent">0%</strong></div><div><span class="rb-kicker">OVERALL COMPLETION</span><h3 id="milestone-summary">Your research journey starts here</h3><p id="milestone-caption">Milestones added by your supervisor will appear here.</p></div></div>
+                <div class="rb-metric-grid"><div><span>Milestones</span><strong id="milestone-count">0</strong></div><div><span>Completed</span><strong id="milestone-completed">0</strong></div><div><span>Tasks left</span><strong id="milestone-remaining">0</strong></div></div>
+            </div>
+            <div class="rb-section-heading"><div><h3>Research roadmap</h3><p>Each stage updates from your shared project workspace.</p></div><span id="milestone-status" class="rb-live-label">Connecting…</span></div>
+            <div id="milestone-list" class="rb-milestone-list" aria-live="polite"><div class="rb-empty-illustration"><span>◌</span><strong>Loading your milestones</strong><p>Connecting to your project workspace…</p></div></div>
         </section>
 
-        <!-- Files -->
-        <section id="files" class="page" hidden>
-            <article class="card">
-                <h2>Files & Feedback</h2>
-                <div class="empty">
-                    <h3>No submissions yet</h3>
-                    <p>Keep your reports, code links and feedback together.</p>
-
-                    <button class="button" data-feature="File submission">
-                        Submit Work
-                    </button>
-                </div>
-            </article>
+        <!-- Final Submission: the complete research package, separate from milestones -->
+        <section id="final-submission" class="page" hidden>
+            <div id="final-submission-root" class="rb-final-submission" aria-live="polite">
+                <div class="rb-final-hero"><p class="rb-final-eyebrow">PROJECT HANDOVER</p><h2>Final Submission</h2><p>Prepare the complete research package for your supervisor’s final evaluation. This is separate from your Final Report milestone.</p></div>
+                <div class="rb-final-loading">Loading your project and milestone eligibility…</div>
+            </div>
         </section>
 
         <!-- Meetings -->
 <section id="meetings" class="page" hidden>
-    <article class="card">
-        <h2>Meetings</h2>
-
-        <div class="meeting-card">
-            <span class="meeting-tag">Google Meet</span>
-
-            <h3>Research Discussion</h3>
-
-            <p class="description">
-                Join your team and supervisor for a research discussion.
-            </p>
-
-            <!-- href-এর জায়গায় তোমার আসল Meet link বসাও -->
-            <a
-                href="https://meet.google.com/xxx-yyyy-zzz"
-                class="button"
-                target="_blank"
-                rel="noopener noreferrer"
-            >
-                Join Google Meet ↗
-            </a>
-        </div>
-    </article>
+    <div class="rb-workspace-heading"><div><p class="rb-kicker">SUPERVISION & COLLABORATION</p><h2>Research Meetings</h2><p>Plan discussions with your supervisor, prepare an agenda and keep decisions connected to your project.</p></div><div class="rb-meeting-icon" aria-hidden="true">✦</div></div>
+    <div class="rb-meeting-layout">
+        <article class="rb-meeting-request-card"><div class="rb-meeting-card-top"><span class="rb-kicker">REQUEST A SESSION</span><span class="rb-meeting-symbol" aria-hidden="true">＋</span></div><h3>Schedule a research discussion</h3><p>Send your preferred date and agenda. Your supervisor can confirm or suggest another time.</p>
+            <form id="student-meeting-form" class="rb-meeting-form">
+                <label>Meeting title<input name="title" required maxlength="180" placeholder="e.g. Review model evaluation results"></label>
+                <label>Preferred date & time<input name="meeting_at" type="datetime-local" required></label>
+                <label>Agenda / discussion points<textarea name="body" rows="4" maxlength="10000" placeholder="What would you like to discuss? Add progress, blockers and questions…"></textarea></label>
+                <label>Duration<select name="duration"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60" selected>60 minutes</option><option value="90">90 minutes</option></select></label>
+                <label>Online meeting link (optional)<input name="link" type="url" placeholder="https://meet.google.com/…"></label>
+                <button class="rb-primary-button" type="submit">Send meeting request <span aria-hidden="true">→</span></button>
+                <p id="meeting-form-message" class="rb-form-message" role="status"></p>
+            </form>
+        </article>
+        <article class="rb-meeting-list-card"><div class="rb-section-heading"><div><h3>Meeting timeline</h3><p>Upcoming sessions and previous discussions</p></div><span id="meeting-count" class="rb-count-pill">0 sessions</span></div><div id="meeting-list" class="rb-meeting-list" aria-live="polite"><div class="rb-empty-illustration"><span>◷</span><strong>Loading your meetings</strong><p>Your confirmed and pending meetings will appear here.</p></div></div></article>
+    </div>
+    <aside class="rb-meeting-tip"><span aria-hidden="true">✧</span><p><strong>Make every meeting useful.</strong> Before the session, note your completed work, current blockers and the decisions you need. Afterward, record agreed next steps in your project workspace.</p></aside>
 </section>
 <!-- Advanced Research Portal -->
 <section id="research-search" class="page" hidden>
@@ -1303,7 +1290,7 @@
     ResearchBridge · Student workspace
     <p>Search students, send invitations and build your research team.</p>
 </footer>
-    <section id="guidelines" class="page" hidden><div class="thesis-guide" lang="en"><div class="guide-heading"><p class="guide-eyebrow">STUDENT THESIS HANDBOOK</p><h2>From your first idea to your final thesis</h2><p>You do not need to know everything before you begin. Start with a clear question, work consistently and improve your research through your supervisor’s feedback.</p><p class="guide-note">This is a general guide. Follow your department’s requirements, deadlines and your supervisor’s instructions.</p></div><div class="guide-quick"><strong>Your getting-started checklist</strong><p>Profile → Project idea → Team → Supervisor selection → Proposal → Submit for Review</p><p><b>Remember:</b> Team joined means your team membership is confirmed. Supervisor assigned means a teacher has accepted your supervision request.</p></div><div class="guide-steps"><details class="guide-step" open><summary><span>01</span><strong>Start with your interests and available time</strong></summary><div class="guide-step-body"><p>Choose a research area that interests you, such as Machine Learning, Software Engineering or Networks. List your current skills, the time you can commit and the resources you can access. Choose a topic you can realistically investigate, rather than selecting it only because its title sounds impressive.</p><p class="guide-action">Complete your identity, skills and research interests in My Profile.</p><a href="#profile">Complete profile →</a></div></details><details class="guide-step" ><summary><span>02</span><strong>Choose a focused, practical research problem</strong></summary><div class="guide-step-body"><p>Define the problem, who it affects and which limitation of existing work you want to address. For example: How reliably can historical weather and case data predict dengue trends in a particular area? Check that suitable data is available and that the work fits your project timeline.</p><p class="guide-action">Open Choose Project, enter a title, research area and short description, then save your project.</p><a href="#project-ideas">Choose project →</a></div></details><details class="guide-step" ><summary><span>03</span><strong>Read related work and identify a research gap</strong></summary><div class="guide-step-body"><p>Read relevant research papers and record each paper’s problem, method, dataset, results and limitations. Compare several studies instead of relying on one paper. Identify a question that existing work has not adequately answered. Keep complete references for every source you use.</p><p class="guide-action">Prepare literature review notes and discuss your proposed research gap with your supervisor.</p><a href="#literature-review">Literature review →</a></div></details><details class="guide-step" ><summary><span>04</span><strong>Build your team and agree on responsibilities</strong></summary><div class="guide-step-body"><p>Choose teammates whose skills, availability and working habits complement yours. Agree on responsibilities for data preparation, implementation, experiments and writing. Sending an invitation does not confirm membership: the invited student must accept it.</p><p class="guide-action">Use My Team to send invitations and check confirmed members. Check the Team joined status on your dashboard.</p><a href="#team">Open My Team →</a></div></details><details class="guide-step" ><summary><span>05</span><strong>Choose a suitable supervisor</strong></summary><div class="guide-step-body"><p>Review each teacher’s expertise, research interests and Available or Full status. Choose a supervisor whose interests match your topic. Saving a supervisor selection does not send a request. You must submit your proposal, and supervision is confirmed only when the teacher accepts it.</p><p class="guide-action">In Supervisor, choose your project and teacher, then click Send Supervision Request.</p><a href="#supervisor">Choose supervisor →</a></div></details><details class="guide-step" ><summary><span>06</span><strong>Write and submit your research proposal</strong></summary><div class="guide-step-body"><p>Problem Statement: explain the problem and why it matters. Aim and Objectives: state what you want to achieve. Methodology: describe your data, tools, experiments and evaluation approach. Expected Outcomes: explain what you hope to produce without presenting anticipated results as established facts. Scope and Limitations: define what the project will and will not cover. Agree on a timeline and required resources with your supervisor.</p><p class="guide-action">Use Save Draft to keep unfinished work. When the proposal is complete and a supervisor is selected, click Submit for Review. A draft has not been sent to the teacher.</p><a href="#proposal">Write proposal →</a></div></details><details class="guide-step" ><summary><span>07</span><strong>Follow up on the teacher’s decision</strong></summary><div class="guide-step-body"><p>Pending means the teacher has not decided yet. Accept confirms supervision and approves the proposal. Ask for Changes means you should revise the proposal using the feedback and submit it again. If the request is declined, read the feedback and discuss a suitable next topic or supervisor. Avoid sending duplicate requests.</p><p class="guide-action">Check your request status and feedback in Supervisor. Dashboard placement status refreshes approximately every 15 seconds while the tab is visible.</p><a href="#supervisor">Track request →</a></div></details><details class="guide-step" ><summary><span>08</span><strong>Plan milestones and regular meetings</strong></summary><div class="guide-step-body"><p>Divide the research into manageable milestones: literature review, data preparation, baseline implementation, experiments, analysis and writing. Assign an owner and deadline to each task. Before meetings, prepare a summary of completed work, blockers and questions. Afterwards, record decisions and next actions.</p><p class="guide-action">Use Milestones and Meetings to coordinate the research plan with your supervisor.</p><a href="#milestones">View milestones →</a></div></details><details class="guide-step" ><summary><span>09</span><strong>Document experiments and respond to feedback</strong></summary><div class="guide-step-body"><p>Record data sources, preprocessing steps, model settings, code versions and results so your experiments can be reproduced. Compare results with a suitable baseline and report weaknesses honestly. Do not publish personal data without permission. Discuss required consent and academic approval with your supervisor before collecting or using sensitive data.</p><p class="guide-action">Use Files & Feedback to share work and review comments. After making corrections, include a short note explaining what changed.</p><a href="#files">Files & feedback →</a></div></details><details class="guide-step" ><summary><span>10</span><strong>Prepare your report, defense and handover</strong></summary><div class="guide-step-body"><p>Organize the report around the problem, related work, methodology, results, discussion, limitations and references. Credit the writing, images and code you use from others. Make your research question, approach, evidence and contribution clear in your slides. Test your demonstration and follow your supervisor’s and department’s final submission requirements.</p><p class="guide-action">Final checklist: proofread the report, verify references, prepare code and data instructions, check slides, keep a demo backup and complete requested corrections.</p><a href="#files">Review final files →</a></div></details></div><aside class="guide-help"><h3>If you get stuck</h3><p><b>Draft:</b> Your proposal has not been submitted. <b>Supervisor missing:</b> Save your selection in Supervisor. <b>Capacity full:</b> Look for another available teacher or contact the teacher. <b>Changes requested:</b> Edit your proposal based on the feedback and submit it again.</p><p>After saving work, reload the page to check that it was retained. Keep a separate copy of work created in tools labelled as previews.</p></aside></div></section>
+    <section id="guidelines" class="page" hidden><div class="thesis-guide" lang="en"><div class="guide-heading"><p class="guide-eyebrow">STUDENT THESIS HANDBOOK</p><h2>From your first idea to your final thesis</h2><p>You do not need to know everything before you begin. Start with a clear question, work consistently and improve your research through your supervisor’s feedback.</p><p class="guide-note">This is a general guide. Follow your department’s requirements, deadlines and your supervisor’s instructions.</p></div><div class="guide-quick"><strong>Your getting-started checklist</strong><p>Profile → Project idea → Team → Supervisor selection → Proposal → Submit for Review</p><p><b>Remember:</b> Team joined means your team membership is confirmed. Supervisor assigned means a teacher has accepted your supervision request.</p></div><div class="guide-steps"><details class="guide-step" open><summary><span>01</span><strong>Start with your interests and available time</strong></summary><div class="guide-step-body"><p>Choose a research area that interests you, such as Machine Learning, Software Engineering or Networks. List your current skills, the time you can commit and the resources you can access. Choose a topic you can realistically investigate, rather than selecting it only because its title sounds impressive.</p><p class="guide-action">Complete your identity, skills and research interests in My Profile.</p><a href="#profile">Complete profile →</a></div></details><details class="guide-step" ><summary><span>02</span><strong>Choose a focused, practical research problem</strong></summary><div class="guide-step-body"><p>Define the problem, who it affects and which limitation of existing work you want to address. For example: How reliably can historical weather and case data predict dengue trends in a particular area? Check that suitable data is available and that the work fits your project timeline.</p><p class="guide-action">Open Choose Project, enter a title, research area and short description, then save your project.</p><a href="#project-ideas">Choose project →</a></div></details><details class="guide-step" ><summary><span>03</span><strong>Read related work and identify a research gap</strong></summary><div class="guide-step-body"><p>Read relevant research papers and record each paper’s problem, method, dataset, results and limitations. Compare several studies instead of relying on one paper. Identify a question that existing work has not adequately answered. Keep complete references for every source you use.</p><p class="guide-action">Prepare literature review notes and discuss your proposed research gap with your supervisor.</p><a href="#literature-review">Literature review →</a></div></details><details class="guide-step" ><summary><span>04</span><strong>Build your team and agree on responsibilities</strong></summary><div class="guide-step-body"><p>Choose teammates whose skills, availability and working habits complement yours. Agree on responsibilities for data preparation, implementation, experiments and writing. Sending an invitation does not confirm membership: the invited student must accept it.</p><p class="guide-action">Use My Team to send invitations and check confirmed members. Check the Team joined status on your dashboard.</p><a href="#team">Open My Team →</a></div></details><details class="guide-step" ><summary><span>05</span><strong>Choose a suitable supervisor</strong></summary><div class="guide-step-body"><p>Review each teacher’s expertise, research interests and Available or Full status. Choose a supervisor whose interests match your topic. Saving a supervisor selection does not send a request. You must submit your proposal, and supervision is confirmed only when the teacher accepts it.</p><p class="guide-action">In Supervisor, choose your project and teacher, then click Send Supervision Request.</p><a href="#supervisor">Choose supervisor →</a></div></details><details class="guide-step" ><summary><span>06</span><strong>Write and submit your research proposal</strong></summary><div class="guide-step-body"><p>Problem Statement: explain the problem and why it matters. Aim and Objectives: state what you want to achieve. Methodology: describe your data, tools, experiments and evaluation approach. Expected Outcomes: explain what you hope to produce without presenting anticipated results as established facts. Scope and Limitations: define what the project will and will not cover. Agree on a timeline and required resources with your supervisor.</p><p class="guide-action">Use Save Draft to keep unfinished work. When the proposal is complete and a supervisor is selected, click Submit for Review. A draft has not been sent to the teacher.</p><a href="#proposal">Write proposal →</a></div></details><details class="guide-step" ><summary><span>07</span><strong>Follow up on the teacher’s decision</strong></summary><div class="guide-step-body"><p>Pending means the teacher has not decided yet. Accept confirms supervision and approves the proposal. Ask for Changes means you should revise the proposal using the feedback and submit it again. If the request is declined, read the feedback and discuss a suitable next topic or supervisor. Avoid sending duplicate requests.</p><p class="guide-action">Check your request status and feedback in Supervisor. Dashboard placement status refreshes approximately every 15 seconds while the tab is visible.</p><a href="#supervisor">Track request →</a></div></details><details class="guide-step" ><summary><span>08</span><strong>Plan milestones and regular meetings</strong></summary><div class="guide-step-body"><p>Divide the research into manageable milestones: literature review, data preparation, baseline implementation, experiments, analysis and writing. Assign an owner and deadline to each task. Before meetings, prepare a summary of completed work, blockers and questions. Afterwards, record decisions and next actions.</p><p class="guide-action">Use Milestones and Meetings to coordinate the research plan with your supervisor.</p><a href="#milestones">View milestones →</a></div></details><details class="guide-step" ><summary><span>09</span><strong>Document experiments and respond to feedback</strong></summary><div class="guide-step-body"><p>Record data sources, preprocessing steps, model settings, code versions and results so your experiments can be reproduced. Compare results with a suitable baseline and report weaknesses honestly. Do not publish personal data without permission. Discuss required consent and academic approval with your supervisor before collecting or using sensitive data.</p><p class="guide-action">Use Experiment Reproducibility to document results and Feedback Resolution Tracker to record comments, corrections and evidence.</p><a href="#feedback-resolution">Open feedback tracker →</a></div></details><details class="guide-step" ><summary><span>10</span><strong>Prepare your report, defense and handover</strong></summary><div class="guide-step-body"><p>Organize the report around the problem, related work, methodology, results, discussion, limitations and references. Credit the writing, images and code you use from others. Make your research question, approach, evidence and contribution clear in your slides. Test your demonstration and follow your supervisor’s and department’s final submission requirements.</p><p class="guide-action">Final checklist: proofread the report, verify references, prepare code and data instructions, check slides, keep a demo backup and complete requested corrections.</p><a href="#project-export">Prepare project handover →</a></div></details></div><aside class="guide-help"><h3>If you get stuck</h3><p><b>Draft:</b> Your proposal has not been submitted. <b>Supervisor missing:</b> Save your selection in Supervisor. <b>Capacity full:</b> Look for another available teacher or contact the teacher. <b>Changes requested:</b> Edit your proposal based on the feedback and submit it again.</p><p>After saving work, reload the page to check that it was retained. Keep a separate copy of work created in tools labelled as previews.</p></aside></div></section>
 </main>
 
     <dialog id="notice" aria-labelledby="notice-title">
@@ -1315,22 +1302,26 @@
         </form>
     </dialog>
 <div id="research-feature-sections"></div>
-       <script src="/assets/nashita-dashboard.js?v=20261117-academic-request" defer></script>
+       <script src="/assets/nashita-dashboard.js?v=20261207-review-notify1" defer></script>
+       <script src="/assets/student-workspace-visuals.js?v=20261206-finalflow1" defer></script>
+       <link rel="stylesheet" href="/assets/student-final-submission.css?v=20261206-finalflow1">
+       <script src="/assets/student-final-submission.js?v=20261206-finalflow1" defer></script>
        <script src="/assets/team-search.js?v=20261117-teamflow" defer></script>
        <script src="/assets/project-ideas.js" defer></script>
        <script src="/assets/proposal.js" defer></script>
        <script src="/assets/ethics.js" defer></script>
        <link rel="stylesheet" href="/assets/student-research-features.css">
        <link rel="stylesheet" href="/assets/project-research-tools.css?v=20261206-review-all">
-<link rel="stylesheet" href="/assets/research-tracking.css?v=20261206-supervisor-reviews">
+       <link rel="stylesheet" href="/assets/research-tracking.css?v=20261206-supervisor-reviews">
+<link rel="stylesheet" href="/assets/student-theme.css?v=2">
 <link rel="stylesheet" href="/assets/team-profile-polish.css?v=20261117-burgundy-pink">
    <script src="/assets/student-research-features.js" defer></script>
    <script src="/assets/project-research-tools.js?v=20261206-review-all" defer></script>
-   <script src="/assets/research-tracking.js?v=20261205-accuracy-budget-permissions" defer></script>
+   <script src="/assets/research-tracking.js?v=20261206-supervisor-reviews" defer></script>
 <script src="/assets/advanced-research.js?v=20261127-portal" defer></script>
 <script src="/assets/academic-profile.js?v=20261117-required" defer></script>
-
 <link rel="stylesheet" href="/assets/researchbridge-ai.css?v=20261206">
 <script src="/assets/researchbridge-ai.js?v=20261206" defer></script>
+<script src="/assets/student-theme.js?v=1" defer></script>
 </body>
 </html>

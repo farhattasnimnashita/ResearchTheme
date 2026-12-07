@@ -280,6 +280,14 @@ CREATE TABLE IF NOT EXISTS literature_papers (
 		db.Close()
 		return nil, e
 	}
+	if e = migrateMilestonesMeetings(&Database{DB: db}); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = migrateFinalSubmissions(&Database{DB: db}); e != nil {
+		db.Close()
+		return nil, e
+	}
 	return db, nil
 }
 func token() (string, error) {
@@ -378,6 +386,7 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("/api/research-tools/{feature}", a.researchToolRecords)
 	m.HandleFunc("/api/supervisor/tool-reviews", a.supervisorToolReviews)
 	m.HandleFunc("GET /api/supervisor/tool-review-queue", a.supervisorToolReviewQueue)
+	m.HandleFunc("GET /api/teacher/student-logs", a.teacherStudentLogs)
 	m.HandleFunc("GET /api/research/saved-papers", a.savedResearchPapers)
 	m.HandleFunc("POST /api/research/saved-papers", a.savedResearchPapers)
 	m.HandleFunc("PUT /api/research/saved-papers/{id}", a.savedResearchPapers)
@@ -400,6 +409,8 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("GET /api/workspace/{id}/records", a.records)
 	m.HandleFunc("POST /api/workspace/{id}/records", a.records)
 	m.HandleFunc("GET /api/records/{id}/history", a.recordHistory)
+	a.registerMilestoneMeetingRoutes(m)
+	a.registerFinalSubmissionRoutes(m)
 	m.HandleFunc("GET /api/workspace/{id}/permissions", a.permissions)
 	m.HandleFunc("POST /api/workspace/{id}/permissions", a.permissions)
 	m.HandleFunc("GET /api/workspace/{id}/files", a.workspaceFiles)
