@@ -1,0 +1,16 @@
+ResearchBridge Gemini Model Configuration Fix
+
+Copy these three files into the root of the existing ResearchBridge project
+(the same folder containing go.mod), replacing the matching files.
+Keep your existing .env file and GEMINI_API_KEY unchanged.
+
+The AI backend now:
+- defaults to gemini-3.5-flash-lite when GEMINI_MODEL is empty;
+- strips common surrounding quotes, UTF-8 BOM, a models/ prefix, and an inline
+  comment after the model value;
+- falls back to the default model with a safe server log if the setting still
+  contains unsupported characters, rather than failing chat with
+  "Invalid GEMINI_MODEL server setting.".
+
+Restart from this project root with: go run .
+Do not share your GEMINI_API_KEY.

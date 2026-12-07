@@ -55,7 +55,7 @@ Student এবং Teacher dashboard-এ নিচের ডান পাশে *
 
 ```env
 GEMINI_API_KEY=your_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 3. Server restart করুন। Dashboard-এ AI Assistant খুলে প্রশ্ন পাঠান।

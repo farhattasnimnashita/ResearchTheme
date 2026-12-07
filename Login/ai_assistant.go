@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -15,6 +16,36 @@ import (
 type aiChatTurn struct {
 	Role string `json:"role"`
 	Text string `json:"text"`
+}
+
+// configuredGeminiModel normalizes common .env formatting mistakes and
+// falls back to a currently supported low-cost model instead of making the
+// entire chat endpoint fail before it can contact Gemini.
+func configuredGeminiModel() string {
+	const defaultModel = "gemini-3.5-flash-lite"
+
+	model := strings.TrimSpace(os.Getenv("GEMINI_MODEL"))
+	model = strings.TrimPrefix(model, "\uFEFF") // tolerate a UTF-8 BOM copied into the setting
+	if commentAt := strings.Index(model, " #"); commentAt >= 0 {
+		model = strings.TrimSpace(model[:commentAt])
+	}
+	model = strings.TrimSpace(strings.Trim(model, "\"'`"))
+	model = strings.TrimPrefix(model, "models/")
+	if model == "" {
+		return defaultModel
+	}
+
+	if len(model) > 100 {
+		log.Printf("[ResearchBridge AI] GEMINI_MODEL is invalid; using default model %s", defaultModel)
+		return defaultModel
+	}
+	for _, ch := range model {
+		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '.') {
+			log.Printf("[ResearchBridge AI] GEMINI_MODEL contains unsupported characters; using default model %s", defaultModel)
+			return defaultModel
+		}
+	}
+	return model
 }
 
 // aiAssistant keeps the Gemini credential on the server and only exposes the
@@ -74,16 +105,7 @@ Help with research planning, research questions, literature review methods, acad
 		fail(w, http.StatusInternalServerError, "Could not prepare AI request.")
 		return
 	}
-	model := strings.TrimSpace(os.Getenv("GEMINI_MODEL"))
-	if model == "" {
-		model = "gemini-2.5-flash"
-	}
-	for _, ch := range model {
-		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '.') {
-			fail(w, http.StatusInternalServerError, "Invalid GEMINI_MODEL server setting.")
-			return
-		}
-	}
+	model := configuredGeminiModel()
 	endpoint := "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
 	ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
 	defer cancel()
