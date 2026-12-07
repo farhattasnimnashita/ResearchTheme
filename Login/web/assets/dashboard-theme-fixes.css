@@ -1,0 +1,100 @@
+/* Shared contrast/accessibility corrections. Role-specific palettes remain isolated. */
+html[data-theme="dark"] body:not(.research-app) {
+  color-scheme: dark;
+  background: #180B10;
+  color: #F5E9E5;
+  --page: #180B10;
+  --surface: #261019;
+  --soft: #430D18;
+  --ink: #F5E9E5;
+  --muted: #D7BEC5;
+  --line: #68152B;
+  --accent: #94445C;
+}
+html[data-theme="dark"] body:not(.research-app) .sidebar {
+  background: #261019 !important;
+  color: #F5E9E5 !important;
+  border-color: #68152B !important;
+}
+html[data-theme="dark"] body:not(.research-app) main :is(article,section,.panel,.card,.project-card,.empty-state,.modal-content,dialog,table) {
+  border-color: #49313B;
+}
+html[data-theme="dark"] body:not(.research-app) main :is(input,select,textarea,button:not(.button):not(.rb-primary-button),table,th,td) {
+  color-scheme: dark;
+}
+html[data-theme="dark"] body:not(.research-app) main :is(input,select,textarea) {
+  background: #180B10 !important;
+  color: #F5E9E5 !important;
+  border-color: #68404F !important;
+}
+html[data-theme="dark"] body:not(.research-app) main :is(input,textarea)::placeholder { color: #C8AEB7; }
+html[data-theme="dark"] body:not(.research-app) main :is(dialog,.modal,.modal-content,.notice-dialog) {
+  background: #261019 !important;
+  color: #F5E9E5 !important;
+  border-color: #68152B !important;
+}
+html[data-theme="dark"] body:not(.research-app) main table :is(th,td) {
+  background: #261019;
+  color: #F5E9E5;
+  border-color: #49313B;
+}
+html[data-theme="dark"] body:not(.research-app) main :is(h1,h2,h3,h4,h5,strong,label,dt) { color: #F5E9E5; }
+html[data-theme="dark"] body:not(.research-app) main :is(p,small,dd,.muted,.description,.help-text) { color: #D7BEC5; }
+html[data-theme="dark"] body:not(.research-app) main a:not(.button) { color: #E6A9BA; }
+html[data-theme="dark"] body:not(.research-app) main :is(button,.button,.rb-primary-button,.rb-outline-link) {
+  border-color: #94445C;
+}
+html[data-theme="dark"] body:not(.research-app) main :is(button,.button,.rb-primary-button):not(.secondary):not(.text-link) {
+  background-color: #68152B;
+  color: #FFF5F2;
+}
+html[data-theme="dark"] body:not(.research-app) main :is(button,.button,.rb-primary-button):hover { background-color: #94445C; color: #fff; }
+
+/* Teacher dashboard keeps its existing blue/cyan identity in dark mode. */
+html[data-theme="dark"] body.teacher-design {
+  color-scheme: dark;
+  --page: #0C1723;
+  --surface: #132332;
+  --soft: #1B354B;
+  --ink: #E0EDF6;
+  --muted: #A1B9CC;
+  --line: #2B4357;
+  --accent: #287FA8;
+  background: #0C1723 !important;
+  color: #E0EDF6;
+}
+html[data-theme="dark"] body.teacher-design .research-main :is(.panel,.card,article,section,.modal,dialog,.wm-panel,.wm-list,.wm-dialog) {
+  background-color: #132332;
+  color: #E0EDF6;
+  border-color: #2B4357;
+}
+html[data-theme="dark"] body.teacher-design .research-main :is(input,select,textarea) {
+  background: #0C1723 !important;
+  color: #E0EDF6 !important;
+  border-color: #34566E !important;
+}
+html[data-theme="dark"] body.teacher-design .research-main :is(input,textarea)::placeholder { color: #9AB4C6; }
+html[data-theme="dark"] body.teacher-design .research-main :is(h1,h2,h3,h4,h5,strong,label,th) { color: #E0EDF6; }
+html[data-theme="dark"] body.teacher-design .research-main :is(p,small,td,.muted,.subtle,.mini) { color: #AFC5D4; }
+html[data-theme="dark"] body.teacher-design .research-main table :is(th,td) { background: #132332; border-color: #2B4357; }
+html[data-theme="dark"] body.teacher-design .research-main :is(button,.button,.wm-chip) { border-color: #345F79; }
+html[data-theme="dark"] body:not(.research-app) :is(dialog,.modal,.modal-content,.notice-dialog) {
+  background: #261019 !important;
+  color: #F5E9E5 !important;
+  border-color: #68152B !important;
+}
+html[data-theme="dark"] body:not(.research-app) :is(dialog,.modal,.modal-content,.notice-dialog) :is(input,select,textarea) {
+  background: #180B10 !important;
+  color: #F5E9E5 !important;
+  border-color: #68404F !important;
+}
+html[data-theme="dark"] body.teacher-design :is(dialog,.modal,.wm-dialog) {
+  background: #132332 !important;
+  color: #E0EDF6 !important;
+  border-color: #2B4357 !important;
+}
+html[data-theme="dark"] body.teacher-design :is(dialog,.modal,.wm-dialog) :is(input,select,textarea) {
+  background: #0C1723 !important;
+  color: #E0EDF6 !important;
+  border-color: #34566E !important;
+}

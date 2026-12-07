@@ -20,6 +20,7 @@
   let milestones = [];
   let meetings = [];
   let files = [];
+  let filesByProject = {};
   let open = 0;
 
   const WORK = {not_started:'Not started', in_progress:'In progress', submitted:'Submitted'};
@@ -29,7 +30,7 @@
 
   function renderMilestones() {
     const tasks = records.filter(r => r.kind === 'task');
-    const all = [...milestones.map(m => ({...m, _m:true})), ...tasks].sort((a,b) => (a.due_at || 0) - (b.due_at || 0));
+    const all = [...milestones.map(m => ({...m, _m:true})), ...tasks.map(t => ({...t, project_title:t.project_title || 'Current project', project_id:t.project_id || projectID}))].sort((a,b) => (Number(a.project_id)||0) - (Number(b.project_id)||0) || (a.due_at || 0) - (b.due_at || 0));
     const done = r => r._m ? r.review_status === 'approved' : r.status === 'completed';
     const completed = all.filter(done).length;
     const value = r => r._m ? (r.review_status === 'approved' ? 100 : Math.max(0, Math.min(100, Number(r.progress)||0))) : (r.status === 'completed' ? 100 : 0);
@@ -42,7 +43,7 @@
     $('#milestone-count').textContent = milestones.length;
     $('#milestone-completed').textContent = completed;
     $('#milestone-remaining').textContent = Math.max(0, all.length - completed);
-    $('#milestone-status').textContent = projectID ? 'Live project data' : 'No active project';
+    $('#milestone-status').textContent = projectID ? `${new Set(milestones.map(m => m.project_id)).size} project(s) · Live data` : 'No active project';
     const target = $('#milestone-list');
     if (!all.length) {
       target.innerHTML = '<div class="rb-empty-illustration"><span>⌁</span><strong>No milestones have been created yet</strong><p>Your assigned teacher will add the research stages and deadlines. You can then update progress and submit work for review.</p></div>';
@@ -50,22 +51,27 @@
     }
     target.innerHTML = all.map((r, index) => {
       const marker = `<div class="rb-milestone-marker">${String(index+1).padStart(2,'0')}</div>`;
+      const previous = index ? all[index-1] : null;
+      const groupHead = !previous || Number(previous.project_id) !== Number(r.project_id) ? `<div class="rb-milestone-project-heading"><span>PROJECT</span><h3>${esc(r.project_title || 'Research project')}</h3></div>` : ''; 
       if (!r._m) {
         const p = value(r);
-        return `<article class="rb-milestone-card">${marker}<div><h4>${esc(r.title)}</h4><p>${esc(r.body || 'No additional description provided.')}</p><div class="rb-milestone-meta"><span>TASK</span><span>Due: ${esc(dateLabel(r.due_at))}</span>${r.author ? `<span>Added by ${esc(r.author)}</span>` : ''}</div></div><span class="rb-status-pill">${esc(statusLabel(r.status))}</span><div class="rb-milestone-progress"><progress max="100" value="${p}"></progress><strong>${p}%</strong></div></article>`;
+        return `${groupHead}<article class="rb-milestone-card">${marker}<div><h4>${esc(r.title)}</h4><p>${esc(r.body || 'No additional description provided.')}</p><div class="rb-milestone-meta"><span>TASK</span><span>Due: ${esc(dateLabel(r.due_at))}</span>${r.author ? `<span>Added by ${esc(r.author)}</span>` : ''}</div></div><span class="rb-status-pill">${esc(statusLabel(r.status))}</span><div class="rb-milestone-progress"><progress max="100" value="${p}"></progress><strong>${p}%</strong></div></article>`;
       }
       const p = value(r);
       const canEdit = r.review_status === 'none' || r.review_status === 'revision_requested';
       const stage = r.stage === 'Custom Stage' ? (r.custom_stage_name || 'Custom stage') : (r.stage || 'Research milestone');
       const deadline = ({upcoming:'Upcoming',due_soon:'Due soon',overdue:'Overdue',completed:'Completed'}[r.deadline_status] || (r.overdue ? 'Overdue' : 'Upcoming'));
       const deadlineClass = r.deadline_status === 'overdue' || r.overdue ? 'rb-overdue' : '';
-      const meta = `<span>${esc(stage)}</span><span>Deadline: ${esc(dateLabel(r.due_at))}</span><span class="${deadlineClass}">${esc(deadline)}</span>`;
+      const meta = `<span>${esc(r.project_title || 'Research project')}</span><span>${esc(stage)}</span><span>Deadline: ${esc(dateLabel(r.due_at))}</span>`;
       const reason = r.review_status === 'revision_requested' && r.review_reason ? `<p class="rb-form-message"><strong>Correction requested:</strong> ${esc(r.review_reason)}</p>` : (r.review_status === 'approved' && r.review_reason ? `<p class="rb-form-message"><strong>Supervisor note:</strong> ${esc(r.review_reason)}</p>` : '');
-      const slider = canEdit ? `<label class="rb-form-message">Update progress <input type="range" min="0" max="100" step="5" value="${p}" data-ms-progress="${r.id}" aria-label="Progress for ${esc(r.title)}"> <span data-ms-progress-label="${r.id}">${p}%</span></label>` : '';
-      const submit = canEdit ? `<button type="button" class="rb-outline-link" data-ms-open="${r.id}">${r.review_status === 'revision_requested' ? 'Update & resubmit' : 'Submit for review'}</button>` : '';
-      const form = open === r.id && canEdit ? `<form class="rb-meeting-form" data-ms-submit="${r.id}"><label>Short submission note<textarea name="note" rows="3" maxlength="2000" placeholder="Summarize the work completed…"></textarea></label>${files.length ? `<fieldset><legend>Attach evidence from Files & Feedback</legend>${files.map(f => `<label><input type="checkbox" name="evidence" value="${esc(f.link)}"> ${esc(f.name)}</label>`).join('')}</fieldset>` : '<p class="rb-form-message">Upload work in Files & Feedback first, then attach it here.</p>'}<label>Additional evidence link (optional)<input name="link" type="url" placeholder="https://…"></label><button class="rb-primary-button" type="submit">Send for review <span aria-hidden="true">→</span></button></form>` : '';
+      const workLabel = WORK[r.work_status] || statusLabel(r.work_status) || 'Not started';
+      const reviewLabel = REVIEW[r.review_status] || statusLabel(r.review_status) || 'Not submitted';
+      const slider = canEdit ? `<label class="rb-progress-control"><span class="rb-progress-control-title">Update progress</span><span class="rb-progress-input-row"><input type="range" min="0" max="100" step="5" value="${p}" data-ms-progress="${r.id}" aria-label="Progress for ${esc(r.title)}"><output data-ms-progress-label="${r.id}">${p}%</output></span></label>` : '';
+      const submit = canEdit ? `<button type="button" class="rb-outline-link rb-submit-review" data-ms-open="${r.id}" aria-expanded="${open === r.id}">${r.review_status === 'revision_requested' ? 'Update & resubmit' : 'Submit for review'}</button>` : '';
+      const projectFiles = filesByProject[r.project_id] || (Number(r.project_id) === projectID ? files : []);
+      const form = open === r.id && canEdit ? `<form class="rb-meeting-form rb-milestone-submit-form" data-ms-submit="${r.id}"><label>Short submission note<textarea name="note" rows="3" maxlength="2000" placeholder="Summarize the work completed…"></textarea></label>${projectFiles.length ? `<fieldset><legend>Attach evidence from this project's Files & Feedback</legend>${projectFiles.map(f => `<label><input type="checkbox" name="evidence" value="${esc(f.link)}"> ${esc(f.name)}</label>`).join('')}</fieldset>` : '<p class="rb-form-message">Upload work in Files & Feedback first, then attach it here.</p>'}<label>Additional evidence link (optional)<input name="link" type="url" placeholder="https://…"></label><div class="rb-submit-form-actions"><button class="rb-primary-button" type="submit">Send for review <span aria-hidden="true">→</span></button><button class="rb-outline-link" type="button" data-ms-cancel="${r.id}">Cancel</button></div></form>` : '';
       const history = (r.submissions || []).length ? `<details class="rb-milestone-history"><summary>Submission history (${r.submissions.length})</summary><ol>${r.submissions.slice().reverse().map((sub, i) => `<li><strong>Submission ${r.submissions.length-i}</strong><span>${esc(dateLabel(sub.submitted_at))}</span>${sub.note ? `<p>${esc(sub.note)}</p>` : ''}${(sub.evidence || []).map(link => `<p><a href="${esc(link)}" ${link.startsWith('/api/files/') ? '' : 'target="_blank" rel="noopener noreferrer"'}>Open evidence ↗</a></p>`).join('')}<small>${sub.decision === 'pending' ? 'Pending teacher review' : `${esc(statusLabel(sub.decision))}${sub.reviewed_by ? ` · ${esc(sub.reviewed_by)}` : ''}${sub.reviewed_at ? ` · ${esc(dateLabel(sub.reviewed_at))}` : ''}`}</small>${sub.reason ? `<p class="rb-form-message"><strong>Correction reason:</strong> ${esc(sub.reason)}</p>` : ''}</li>`).join('')}</ol></details>` : '';
-      return `<article class="rb-milestone-card">${marker}<div><h4>${esc(r.title)}</h4><p>${esc(r.body || 'No additional description provided.')}</p><div class="rb-milestone-meta">${meta}</div><div class="rb-milestone-statuses"><span><small>Student Work</small><strong>${esc(WORK[r.work_status] || r.work_status)}</strong></span><span><small>Teacher Review</small><strong>${esc(REVIEW[r.review_status] || r.review_status)}</strong></span></div>${reason}${slider}${submit}${form}${history}</div><span class="rb-status-pill">${esc(REVIEW[r.review_status] || r.review_status)}</span><div class="rb-milestone-progress"><progress max="100" value="${p}"></progress><strong>${p}%</strong></div></article>`;
+      return `${groupHead}<article class="rb-milestone-card rb-managed-milestone-card" data-milestone-card="${r.id}">${marker}<div class="rb-milestone-main"><div class="rb-milestone-title-row"><h4>${esc(r.title)}</h4><span class="rb-milestone-deadline ${deadlineClass}">${esc(deadline)}</span></div><p>${esc(r.body || 'No additional description provided.')}</p><div class="rb-milestone-meta">${meta}</div><div class="rb-milestone-statuses"><div class="rb-milestone-status-item"><small>Student Work</small><strong>${esc(workLabel)}</strong></div><div class="rb-milestone-status-item"><small>Teacher Review</small><strong>${esc(reviewLabel)}</strong></div></div>${reason}<div class="rb-milestone-progress"><progress max="100" value="${p}" aria-label="${p}% complete"></progress><strong>${p}%</strong></div><div class="rb-milestone-actions">${slider}${submit}</div>${form}${history}</div></article>`;
     }).join('');
   }
 
@@ -93,15 +99,30 @@
     const milestoneTarget = $('#milestone-list');
     try {
       const projects = await api('/api/projects');
-      const project = Array.isArray(projects) ? projects.find(p => p.status === 'approved') || projects[0] : null;
-      if (!project || !project.id) {
-        projectID = 0; records = []; milestones = []; meetings = []; renderMilestones(); renderMeetings();
+      const projectList = Array.isArray(projects) ? projects : [];
+      if (!projectList.length) {
+        projectID = 0; records = []; milestones = []; meetings = []; files = []; filesByProject = {}; renderMilestones(); renderMeetings();
         $('#milestone-status').textContent = 'No project selected';
         return;
       }
+      // Keep meeting/workspace actions attached to the first project, while
+      // loading milestone data independently for every project membership.
+      const project = projectList.find(p => p.supervision_status === 'accepted' || p.status === 'approved') || projectList[0];
       projectID = Number(project.id);
-      const [rec, ms, mt, fl] = await Promise.all([api(`/api/workspace/${projectID}/records`), api(`/api/milestones?project_id=${projectID}`), api(`/api/meetings?project_id=${projectID}`), api(`/api/workspace/${projectID}/files`).catch(() => [])]);
-      records = rec; milestones = ms.milestones; meetings = mt.meetings; files = Array.isArray(fl) ? fl : [];
+      filesByProject = {};
+      const [rec, mt, milestoneSets] = await Promise.all([
+        api(`/api/workspace/${projectID}/records`),
+        api(`/api/meetings?project_id=${projectID}`),
+        Promise.all(projectList.map(async p => {
+          const [data, projectFiles] = await Promise.all([
+            api(`/api/milestones?project_id=${Number(p.id)}`),
+            api(`/api/workspace/${Number(p.id)}/files`).catch(() => [])
+          ]);
+          filesByProject[Number(p.id)] = Array.isArray(projectFiles) ? projectFiles : [];
+          return (data.milestones || []).map(m => ({...m, project_title:p.title, project_id:Number(p.id)}));
+        }))
+      ]);
+      records = rec.map(r => ({...r, project_title:project.title, project_id:projectID})); milestones = milestoneSets.flat(); meetings = mt.meetings; files = filesByProject[projectID] || [];
       renderMilestones(); renderMeetings();
     } catch (error) {
       if (milestoneTarget) milestoneTarget.innerHTML = `<div class="rb-empty-illustration"><span>!</span><strong>Workspace unavailable</strong><p>${esc(error.message)}</p></div>`;
@@ -129,6 +150,8 @@
   const list = $('#milestone-list');
   if (list) {
     list.addEventListener('click', event => {
+      const cancel = event.target.closest('[data-ms-cancel]');
+      if (cancel) { open = 0; renderMilestones(); return; }
       const b = event.target.closest('[data-ms-open]');
       if (!b) return;
       open = open === Number(b.dataset.msOpen) ? 0 : Number(b.dataset.msOpen);

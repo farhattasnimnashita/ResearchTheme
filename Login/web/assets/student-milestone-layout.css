@@ -1,0 +1,206 @@
+/* Student Dashboard — milestone card layout and responsive controls.
+   Kept separate from teacher styles so each dashboard retains its own identity. */
+.rb-milestone-list { min-width: 0; }
+.rb-managed-milestone-card {
+  grid-template-columns: 42px minmax(0, 1fr) !important;
+  align-items: start;
+  min-width: 0;
+}
+.rb-managed-milestone-card > .rb-milestone-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+}
+.rb-managed-milestone-card .rb-milestone-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.rb-managed-milestone-card .rb-milestone-title-row h4 {
+  min-width: 0;
+  margin: 1px 0 0;
+  overflow-wrap: anywhere;
+}
+.rb-managed-milestone-card .rb-milestone-deadline {
+  flex: 0 0 auto;
+  max-width: 45%;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #f7f1f2;
+  color: #76545e;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.35;
+  text-align: center;
+}
+.rb-managed-milestone-card .rb-milestone-deadline.rb-overdue {
+  background: #fff0ed;
+  color: #a43f32;
+}
+.rb-managed-milestone-card .rb-milestone-meta { margin-top: 0; }
+.rb-managed-milestone-card .rb-milestone-statuses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.rb-managed-milestone-card .rb-milestone-status-item {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid #eee3e5;
+  border-radius: 12px;
+  background: #fffafa;
+}
+.rb-managed-milestone-card .rb-milestone-status-item small {
+  color: #8a7076;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+.rb-managed-milestone-card .rb-milestone-status-item strong {
+  color: #430d18;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.rb-managed-milestone-card .rb-milestone-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.rb-managed-milestone-card .rb-milestone-progress progress {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 8px;
+  accent-color: #94445c;
+}
+.rb-managed-milestone-card .rb-milestone-progress strong {
+  flex: 0 0 42px;
+  color: #68152b;
+  font-size: 12px;
+  text-align: right;
+}
+.rb-managed-milestone-card .rb-milestone-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+  min-width: 0;
+  padding-top: 2px;
+}
+.rb-managed-milestone-card .rb-progress-control {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: #68152b;
+  font-size: 12px;
+  font-weight: 750;
+}
+.rb-managed-milestone-card .rb-progress-input-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.rb-managed-milestone-card input[type="range"] {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 70px;
+  margin: 0;
+  accent-color: #94445c;
+  cursor: pointer;
+}
+.rb-managed-milestone-card .rb-progress-input-row output {
+  flex: 0 0 42px;
+  color: #68152b;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: right;
+}
+.rb-managed-milestone-card .rb-submit-review {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.rb-managed-milestone-card .rb-milestone-submit-form {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-top: 2px;
+  padding: 14px;
+  border: 1px solid #ead9dd;
+  border-radius: 13px;
+  background: #fffafa;
+}
+.rb-managed-milestone-card .rb-milestone-submit-form fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #ead9dd;
+  border-radius: 10px;
+}
+.rb-managed-milestone-card .rb-milestone-submit-form fieldset label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rb-managed-milestone-card .rb-milestone-submit-form fieldset input { width: auto; }
+.rb-managed-milestone-card .rb-submit-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.rb-managed-milestone-card .rb-milestone-submit-form .rb-primary-button,
+.rb-managed-milestone-card .rb-milestone-submit-form .rb-outline-link {
+  min-height: 40px;
+}
+.rb-managed-milestone-card .rb-milestone-history { min-width: 0; overflow-wrap: anywhere; }
+
+/* Dark mode keeps the student's maroon/warm-white palette. */
+html[data-theme="dark"] body:not(.research-app) .rb-managed-milestone-card .rb-milestone-status-item,
+html[data-theme="dark"] body:not(.research-app) .rb-managed-milestone-card .rb-milestone-submit-form {
+  background: #180B10;
+  border-color: #49313B;
+}
+html[data-theme="dark"] body:not(.research-app) .rb-managed-milestone-card .rb-milestone-status-item small { color: #D7BEC5; }
+html[data-theme="dark"] body:not(.research-app) .rb-managed-milestone-card .rb-milestone-status-item strong,
+html[data-theme="dark"] body:not(.research-app) .rb-managed-milestone-card .rb-progress-control,
+html[data-theme="dark"] body:not(.research-app) .rb-managed-milestone-card .rb-progress-input-row output,
+html[data-theme="dark"] body:not(.research-app) .rb-managed-milestone-card .rb-milestone-progress strong { color: #F5E9E5; }
+html[data-theme="dark"] body:not(.research-app) .rb-managed-milestone-card .rb-milestone-deadline { background: #430D18; color: #F5E9E5; }
+html[data-theme="dark"] body:not(.research-app) .rb-managed-milestone-card .rb-milestone-deadline.rb-overdue { background: #55231f; color: #ffd8d0; }
+
+@media (max-width: 700px) {
+  .rb-managed-milestone-card { grid-template-columns: 34px minmax(0, 1fr) !important; gap: 10px; padding: 15px; }
+  .rb-managed-milestone-card .rb-milestone-actions { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 12px; }
+  .rb-managed-milestone-card .rb-submit-review { width: 100%; }
+}
+@media (max-width: 480px) {
+  .rb-managed-milestone-card .rb-milestone-title-row { flex-direction: column; align-items: flex-start; gap: 7px; }
+  .rb-managed-milestone-card .rb-milestone-deadline { max-width: 100%; }
+  .rb-managed-milestone-card .rb-milestone-statuses { grid-template-columns: minmax(0, 1fr); }
+  .rb-managed-milestone-card .rb-milestone-status-item { padding: 10px 11px; }
+  .rb-managed-milestone-card .rb-milestone-progress { gap: 8px; }
+  .rb-managed-milestone-card .rb-milestone-meta { gap: 6px; }
+}

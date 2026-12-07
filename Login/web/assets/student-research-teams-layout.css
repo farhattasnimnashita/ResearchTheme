@@ -1,0 +1,242 @@
+/* Student Dashboard: keep the Welcome hero full-width and render the project
+   cards as a normal-flow section immediately underneath it. */
+#dashboard > .banner.team-banner {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 320px;
+    margin: 0 0 24px;
+    padding: clamp(30px, 5vw, 62px);
+    border-radius: 24px;
+    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+}
+
+#dashboard > .banner.team-banner:hover,
+#dashboard > .banner.team-banner:focus-within {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+}
+
+#dashboard > .banner.team-banner .banner-content {
+    position: relative;
+    z-index: 1;
+    width: min(100%, 680px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#dashboard > .banner.team-banner .banner-content h2 {
+    margin: 10px 0 12px;
+    font-size: clamp(27px, 3vw, 36px);
+    line-height: 1.2;
+}
+
+#dashboard > .banner.team-banner .banner-content p:not(.banner-label) {
+    max-width: 600px;
+    line-height: 1.7;
+}
+
+#dashboard > .banner.team-banner .hover-hint {
+    display: none;
+}
+
+/* This is no longer a hover panel. It is a full-width section below the hero. */
+#dashboard > .student-research-teams {
+    display: block;
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    margin: 0 0 28px;
+    padding: 0;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+}
+
+#dashboard > .student-research-teams .team-info {
+    width: 100%;
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid rgba(104, 21, 43, 0.13);
+    border-radius: 20px;
+    background: rgba(255, 250, 248, 0.88);
+    box-shadow: 0 10px 28px rgba(104, 21, 43, 0.07);
+    backdrop-filter: blur(8px);
+}
+
+.rb-team-section-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 4px;
+}
+
+.rb-team-section-heading h2 {
+    margin: 5px 0 4px;
+    color: #430D18;
+    font-size: clamp(21px, 2vw, 26px);
+    line-height: 1.25;
+}
+
+.rb-team-section-heading p:not(.rb-project-eyebrow) {
+    color: #775B61;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.rb-team-section-note {
+    flex: none;
+    padding: 7px 11px;
+    border: 1px solid #ead7dc;
+    border-radius: 999px;
+    background: #fff6f5;
+    color: #7c3b4e;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+#dashboard .rb-research-project-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    width: 100%;
+    margin-top: 18px;
+}
+
+#dashboard .rb-research-project-card {
+    min-width: 0;
+    height: 100%;
+    padding: 19px;
+    border: 1px solid #ead7dc;
+    border-radius: 16px;
+    background: #fffafa;
+    box-shadow: 0 7px 20px rgba(91, 27, 42, 0.06);
+}
+
+#dashboard .rb-project-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#dashboard .rb-project-card-head > div {
+    min-width: 0;
+}
+
+#dashboard .rb-project-card-head h4 {
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+}
+
+#dashboard .rb-project-status {
+    flex: none;
+    white-space: nowrap;
+}
+
+#dashboard .rb-research-project-card dl {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+}
+
+#dashboard .rb-research-project-card dl > div {
+    min-width: 0;
+}
+
+#dashboard .rb-research-project-card dd {
+    overflow-wrap: anywhere;
+    word-break: normal;
+    line-height: 1.55;
+}
+
+#dashboard .rb-project-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #775B61;
+    line-height: 1.6;
+}
+
+html[data-theme="dark"] #dashboard > .student-research-teams .team-info {
+    border-color: #68152B;
+    background: rgba(38, 16, 25, 0.96);
+    box-shadow: none;
+}
+
+html[data-theme="dark"] .rb-team-section-heading h2 {
+    color: #F5E9E5;
+}
+
+html[data-theme="dark"] .rb-team-section-heading p:not(.rb-project-eyebrow) {
+    color: #D7BEC5;
+}
+
+html[data-theme="dark"] .rb-team-section-note {
+    border-color: #68152B;
+    background: #430D18;
+    color: #F5E9E5;
+}
+
+html[data-theme="dark"] #dashboard .rb-research-project-card {
+    border-color: #68152B;
+    background: #261019;
+    box-shadow: none;
+}
+
+html[data-theme="dark"] #dashboard .rb-project-card-head h4,
+html[data-theme="dark"] #dashboard .rb-research-project-card dd {
+    color: #F5E9E5;
+}
+
+@media (max-width: 1100px) {
+    #dashboard .rb-research-project-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 680px) {
+    #dashboard > .banner.team-banner {
+        min-height: 270px;
+        padding: 28px 22px;
+        border-radius: 18px;
+    }
+
+    #dashboard > .student-research-teams .team-info {
+        padding: 18px;
+        border-radius: 17px;
+    }
+
+    .rb-team-section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    #dashboard .rb-research-project-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    #dashboard .rb-project-card-head {
+        flex-wrap: wrap;
+    }
+
+    #dashboard .rb-project-status {
+        white-space: normal;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #dashboard > .banner.team-banner,
+    #dashboard > .student-research-teams,
+    #dashboard .rb-research-project-card {
+        transition: none !important;
+    }
+}

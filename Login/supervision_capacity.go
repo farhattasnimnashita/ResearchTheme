@@ -95,16 +95,9 @@ func (a *App) supervisionCapacity(w http.ResponseWriter, r *http.Request) {
 
 // Approval checks run inside the same transaction as the status change.
 func checkApprovalCapacity(tx *Transaction, teacherID, projectID int64) error {
-	var conflicts int
-	err := tx.QueryRow(`SELECT COUNT(*) FROM projects other WHERE (other.status='approved' OR COALESCE(other.supervision_status,'none')='accepted') AND other.id<>? AND EXISTS (
- SELECT 1 FROM users u WHERE (u.id=other.student_id OR EXISTS(SELECT 1 FROM team_members t WHERE t.project_id=other.id AND t.user_id=u.id))
- AND (u.id=(SELECT student_id FROM projects WHERE id=?) OR EXISTS(SELECT 1 FROM team_members t WHERE t.project_id=? AND t.user_id=u.id)))`, projectID, projectID, projectID).Scan(&conflicts)
-	if err != nil {
-		return err
-	}
-	if conflicts > 0 {
-		return errors.New("A team member already belongs to another accepted or approved supervised project. Resolve team membership before accepting.")
-	}
+	// Membership is project-scoped: the same student may participate in
+	// multiple independent research projects under different supervisors.
+	// Capacity checks below remain scoped to this teacher and this project.
 	c, err := readCapacityExcluding(tx, teacherID, projectID)
 	if err != nil {
 		return err

@@ -2,14 +2,16 @@
 (function () {
     "use strict";
 
-    const KEY = "researchbridge-student-theme";
+    const KEY = "researchbridge-theme";
 
     function initializeTheme() {
         const button = document.createElement("button");
 
         button.type = "button";
         button.id = "student-theme-toggle";
+        button.dataset.themeToggle = "";
         button.className = "floating-theme";
+        button.type = "button";
         button.setAttribute("aria-pressed", "false");
 
         let savedTheme = "light";

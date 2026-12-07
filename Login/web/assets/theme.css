@@ -15,3 +15,7 @@ html[data-theme=dark] body:not(.research-app) .auth-panel{background:#142638f5}
 html[data-theme=dark] body:not(.research-app) .role{background:#122334;border-color:#3c566c;color:#c8e0f0}
 html[data-theme=dark] body:not(.research-app) .btn.light{background:#213b52;color:#d8efff;border-color:#496c86}
 html[data-theme=dark] body:not(.research-app) :is(.session-actions,.verified,.details dd,.details dt,.dash-top,.dash-top span){color:#c5dcef}
+
+/* Teacher dashboard theme switch stays in the upper-right toolbar area. */
+.research-app .floating-theme{position:fixed;top:18px;right:20px;bottom:auto;z-index:1000}
+@media(max-width:700px){.research-app .floating-theme{top:10px;right:10px;bottom:auto;padding:9px 12px}}

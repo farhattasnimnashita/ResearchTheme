@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/assets/nashita-dashboard.css">
 
 <link rel="stylesheet" href="/assets/supervision-capacity.css?v=20261023">
-<script src="/assets/student-placement.js?v=20261023" defer></script>
+<script src="/assets/student-placement.js?v=20261207-team-layout2" defer></script>
 <link rel="stylesheet" href="/assets/thesis-guidelines.css?v=20261024">
 
 <link rel="stylesheet" href="/assets/ethics.css">
@@ -98,53 +98,30 @@
 
         <!-- Dashboard -->
         <section id="dashboard" class="page">
-            <div class="banner">
-                <div class="banner team-banner" tabindex="0"
-     aria-label="Research overview. Focus to view team details.">
-
-    <div class="banner-content">
-        <p class="banner-label">FROM IDEAS TO IMPACT</p>
-
-        <h2>Welcome to ThesisNest!</h2>
-
-        <p>
-            Find your team, shape your idea,
-            and start your research journey.
-        </p>
-
-        <a href="#profile" class="button white">
-            Set up your profile →
-        </a>
-
-        <small class="hover-hint">
-            Hover here or tap to see your team details →
-        </small>
-    </div>
-
-    <div class="team-reveal">
-        <div class="team-info">
-            <h3>Your Research Team</h3>
-
-            <dl>
-                <div>
-                    <dt>Team Members</dt>
-                    <dd id="dashboard-team-members">No members added yet</dd>
+            <div class="banner team-banner" aria-label="Welcome to ThesisNest">
+                <div class="banner-content">
+                    <p class="banner-label">FROM IDEAS TO IMPACT</p>
+                    <h2>Welcome to ThesisNest!</h2>
+                    <p>Find your team, shape your idea, and start your research journey.</p>
+                    <a href="#profile" class="button white">Set up your profile →</a>
                 </div>
-
-                <div>
-                    <dt>Supervisor</dt>
-                    <dd>Not assigned yet</dd>
-                </div>
-
-                <div>
-                    <dt>Research Topic</dt>
-                    <dd id="dashboard-team-topic">No topic selected yet</dd>
-                </div>
-            </dl>
-        </div>
-    </div>
-</div>
             </div>
+
+            <section id="student-research-teams" class="student-research-teams" aria-labelledby="student-research-teams-title">
+                <div class="team-info">
+                    <div class="rb-team-section-heading">
+                        <div>
+                            <p class="rb-project-eyebrow">YOUR RESEARCH WORKSPACE</p>
+                            <h2 id="student-research-teams-title">Your Research Teams</h2>
+                            <p>Each accepted research project and its team are shown separately.</p>
+                        </div>
+                        <span class="rb-team-section-note">Project-based overview</span>
+                    </div>
+                    <div id="dashboard-research-projects" class="rb-research-project-grid" aria-live="polite" aria-busy="true">
+                        <p class="rb-project-empty">Loading your research teams...</p>
+                    </div>
+                </div>
+            </section>
 
             <div class="summary">
                 <article class="card">
@@ -1302,10 +1279,7 @@
         </form>
     </dialog>
 <div id="research-feature-sections"></div>
-       <script src="/assets/nashita-dashboard.js?v=20261207-review-notify1" defer></script>
-       <script src="/assets/student-workspace-visuals.js?v=20261206-finalflow1" defer></script>
-       <link rel="stylesheet" href="/assets/student-final-submission.css?v=20261206-finalflow1">
-       <script src="/assets/student-final-submission.js?v=20261206-finalflow1" defer></script>
+       <script src="/assets/nashita-dashboard.js?v=20261117-academic-request" defer></script>
        <script src="/assets/team-search.js?v=20261117-teamflow" defer></script>
        <script src="/assets/project-ideas.js" defer></script>
        <script src="/assets/proposal.js" defer></script>
@@ -1315,13 +1289,12 @@
        <link rel="stylesheet" href="/assets/research-tracking.css?v=20261206-supervisor-reviews">
 <link rel="stylesheet" href="/assets/student-theme.css?v=2">
 <link rel="stylesheet" href="/assets/team-profile-polish.css?v=20261117-burgundy-pink">
+<link rel="stylesheet" href="/assets/dashboard-theme-fixes.css?v=20261207-multi-project1">
+<link rel="stylesheet" href="/assets/student-research-teams-layout.css?v=20261207-layout1">
    <script src="/assets/student-research-features.js" defer></script>
    <script src="/assets/project-research-tools.js?v=20261206-review-all" defer></script>
    <script src="/assets/research-tracking.js?v=20261206-supervisor-reviews" defer></script>
 <script src="/assets/advanced-research.js?v=20261127-portal" defer></script>
 <script src="/assets/academic-profile.js?v=20261117-required" defer></script>
-<link rel="stylesheet" href="/assets/researchbridge-ai.css?v=20261206">
-<script src="/assets/researchbridge-ai.js?v=20261206" defer></script>
-<script src="/assets/student-theme.js?v=1" defer></script>
 </body>
 </html>

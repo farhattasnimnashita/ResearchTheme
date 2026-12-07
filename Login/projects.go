@@ -1,7 +1,6 @@
 package main
 
 import (
-	"database/sql"
 	"net/http"
 	"strconv"
 	"strings"
@@ -27,33 +26,6 @@ type Project struct {
 	ProposalStarted   bool   `json:"proposal_started"`
 	SupervisionStatus string `json:"supervision_status"`
 	TeamMembers       string `json:"team_members"`
-}
-
-func (a *App) fixedApprovedProjectID(userID int64) (int64, error) {
-	var id int64
-
-	err := a.db.QueryRow(`
-		SELECT p.id
-		FROM projects p
-		WHERE p.status = 'approved'
-		  AND (
-		    p.student_id = ?
-		    OR EXISTS (
-		      SELECT 1
-		      FROM team_members tm
-		      WHERE tm.project_id = p.id
-		        AND tm.user_id = ?
-		    )
-		  )
-		ORDER BY p.updated_at DESC, p.id DESC
-		LIMIT 1
-	`, userID, userID).Scan(&id)
-
-	if err == sql.ErrNoRows {
-		return 0, nil
-	}
-
-	return id, err
 }
 
 func (a *App) teachers(w http.ResponseWriter, r *http.Request) {
@@ -96,29 +68,8 @@ func (a *App) listProjects(w http.ResponseWriter, r *http.Request) {
 		filter = "p.teacher_id=? AND (p.supervision_status IN ('pending','accepted','declined') OR p.status!='draft')"
 		args = []any{u.ID}
 	} else {
-		fixedID, err := a.fixedApprovedProjectID(u.ID)
-		if err != nil {
-			fail(w, 500, "Could not check your approved project.")
-			return
-		}
-
-		if fixedID > 0 {
-			// Approved project: all team members see the same project.
-			filter = "p.id=?"
-			args = []any{fixedID}
-		} else {
-			// Before approval, show projects owned by or shared with this student.
-			filter = `(
-			p.student_id=?
-			OR EXISTS (
-				SELECT 1
-				FROM team_members tm
-				WHERE tm.project_id=p.id
-				  AND tm.user_id=?
-			)
-		)`
-			args = []any{u.ID, u.ID}
-		}
+		filter = `(p.student_id=? OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.project_id=p.id AND tm.user_id=?))`
+		args = []any{u.ID, u.ID}
 	}
 	rows, e := a.db.Query(`
 	SELECT
@@ -186,7 +137,7 @@ func (a *App) listProjects(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "Could not finish loading projects.")
 		return
 	}
-	if u.Role == "teacher" {
+	{
 		for i := range out {
 			memberRows, memberErr := a.db.Query(`SELECT name FROM users WHERE id IN
                 (SELECT student_id FROM projects WHERE id=? UNION SELECT user_id FROM team_members WHERE project_id=?)
@@ -226,20 +177,7 @@ func (a *App) createProject(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "Only students can create research proposals.")
 		return
 	}
-	fixedID, err := a.fixedApprovedProjectID(u.ID)
-	if err != nil {
-		fail(w, 500, "Could not check your approved project.")
-		return
-	}
-
-	if fixedID > 0 {
-		fail(
-			w,
-			409,
-			"Your team already has an approved project. It is fixed and cannot be replaced.",
-		)
-		return
-	}
+	// Students may create and participate in multiple independent projects.
 	var p struct {
 		Title     string `json:"title"`
 		Area      string `json:"area"`

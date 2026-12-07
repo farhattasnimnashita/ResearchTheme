@@ -2,7 +2,7 @@
 /* STUDENT DASHBOARD DARK MODE */
 
 html[data-theme="dark"] body {
-    background: #171116 !important;
+    background: #180B10 !important;
     color: #F5EAF0 !important;
     --text: #F5EAF0;
     --muted: #C8B8C0;
@@ -34,7 +34,7 @@ html[data-theme="dark"] body .eyebrow {
 /* Sidebar */
 
 html[data-theme="dark"] body .sidebar {
-    background-color: #21171D;
+    background-color: #261019;
     border-color: #49313B;
 }
 
@@ -79,7 +79,7 @@ html[data-theme="dark"] body main :is(
     .guide-step,
     .guide-help
 ) {
-    background: #281D24 !important;
+    background: #261019 !important;
     color: #F5EAF0 !important;
     border-color: #49313B !important;
     box-shadow: none;
@@ -116,7 +116,7 @@ html[data-theme="dark"] body main :is(
     textarea,
     select
 ) {
-    background: #30232B !important;
+    background: #180B10 !important;
     color: #F5EAF0 !important;
     border-color: #49313B !important;
 }
@@ -187,8 +187,8 @@ html[data-theme="dark"] body #dashboard > .banner {
 }
 
 html[data-theme="dark"] .floating-theme {
-    background: #30232B;
-    color: #F4B9CB;
+    background: #430D18;
+    color: #F5E9E5;
     border-color: #68404F;
 }
 
@@ -555,3 +555,31 @@ html[data-theme="dark"] body main
     opacity: 1 !important;
     visibility: visible !important;
 }
+
+/* Multiple independent research-team cards. */
+.rb-research-project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:16px}
+.rb-research-project-card{min-width:0;padding:18px;border:1px solid #ead7dc;border-radius:16px;background:#fffafa;box-shadow:0 8px 22px #5b1b2a0b}
+.rb-project-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.rb-project-card-head h4{margin:5px 0 0;color:#68152b;font-size:17px;overflow-wrap:anywhere}
+.rb-project-eyebrow{font-size:10px;font-weight:800;letter-spacing:.12em;color:#94445c}
+.rb-project-status{flex:none;padding:5px 9px;border-radius:20px;background:#f5e9e5;color:#68152b;font-size:11px;font-weight:700}
+.rb-research-project-card dl{display:grid;gap:10px;margin:0}
+.rb-research-project-card dl>div{padding-top:9px;border-top:1px solid #f0e2e5}
+.rb-research-project-card dt{font-size:11px;font-weight:700;color:#94445c}
+.rb-research-project-card dd{margin:3px 0 0;color:#321821;overflow-wrap:anywhere}
+.rb-project-empty{grid-column:1/-1;padding:16px;border:1px dashed #cdaeb7;border-radius:12px}
+.rb-milestone-project-heading{margin:22px 0 10px;padding:12px 16px;border-left:4px solid #68152b;border-radius:8px;background:#f8edf0}
+.rb-milestone-project-heading span{font-size:10px;letter-spacing:.12em;font-weight:800;color:#94445c}
+.rb-milestone-project-heading h3{margin:4px 0 0;color:#430d18}
+html[data-theme="dark"] .rb-research-project-card{background:#261019;border-color:#68152b;box-shadow:none}
+html[data-theme="dark"] .rb-project-card-head h4,html[data-theme="dark"] .rb-milestone-project-heading h3{color:#F5E9E5}
+html[data-theme="dark"] .rb-project-status{background:#430D18;color:#F5E9E5}
+html[data-theme="dark"] .rb-research-project-card dt,html[data-theme="dark"] .rb-project-eyebrow{color:#D99AAA}
+html[data-theme="dark"] .rb-research-project-card dd{color:#F5E9E5}
+html[data-theme="dark"] .rb-research-project-card dl>div{border-color:#49313B}
+html[data-theme="dark"] .rb-milestone-project-heading{background:#261019;border-color:#94445C}
+html[data-theme="dark"] .rb-milestone-project-heading span{color:#D99AAA}
+html[data-theme="dark"] .rb-project-empty{background:#261019;border-color:#68404F;color:#F5E9E5}
+/* Keep the theme control discoverable in the dashboard's upper-right corner. */
+body:not(.research-app) .floating-theme{top:16px;right:18px;bottom:auto;z-index:10000}
+@media(max-width:640px){body:not(.research-app) .floating-theme{top:10px;right:10px;padding:9px 12px;font-size:12px}.rb-research-project-card{padding:14px}}

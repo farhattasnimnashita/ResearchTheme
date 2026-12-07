@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -168,5 +169,60 @@ func TestSupervisionAcceptanceCannotExceedCapacity(t *testing.T) {
 	var state string
 	if err := a.db.QueryRow("SELECT supervision_status FROM projects WHERE id=?", id).Scan(&state); err != nil || state != "pending" {
 		t.Fatalf("failed capacity check changed request state: %q %v", state, err)
+	}
+}
+
+func TestStudentCanHaveIndependentAcceptedSupervisorsAcrossProjects(t *testing.T) {
+	a, student, teacherA, teacherB, firstProject := workspaceFixture(t)
+	// Accept the student's first project under Teacher A.
+	expect(t, call(t, a, "POST", "/api/projects/"+itoa(firstProject)+"/supervision-review", map[string]string{"status": "accepted"}, teacherA), 200)
+	var studentID, teacherBID int64
+	if err := a.db.QueryRow("SELECT id FROM users WHERE email='owner@example.com'").Scan(&studentID); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.QueryRow("SELECT id FROM users WHERE email='outsider@example.com'").Scan(&teacherBID); err != nil {
+		t.Fatal(err)
+	}
+	secondProject, err := a.db.InsertID(`INSERT INTO projects(student_id,teacher_id,title,area,abstract,status,supervision_status,updated_at) VALUES(?,?,?,?,?,'draft','pending',0)`, studentID, teacherBID, "Second independent paper", "AI", "A second research paper with its own team and supervisor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberID, err := a.db.InsertID(`INSERT INTO users(name,email,password_hash,role,verified,created_at) VALUES(?,?,?,'student',1,0)`, "Second project member", "second-project-member@example.com", "unused")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.db.Exec("INSERT INTO team_members(project_id,user_id) VALUES(?,?)", secondProject, memberID); err != nil {
+		t.Fatal(err)
+	}
+	// Teacher B can independently accept even though the student is already
+	// accepted by Teacher A on another project.
+	expect(t, call(t, a, "POST", "/api/projects/"+itoa(secondProject)+"/supervision-review", map[string]string{"status": "accepted"}, teacherB), 200)
+	var firstTeacher, secondTeacher int64
+	var firstStatus, secondStatus string
+	if err := a.db.QueryRow("SELECT teacher_id,supervision_status FROM projects WHERE id=?", firstProject).Scan(&firstTeacher, &firstStatus); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.QueryRow("SELECT teacher_id,supervision_status FROM projects WHERE id=?", secondProject).Scan(&secondTeacher, &secondStatus); err != nil {
+		t.Fatal(err)
+	}
+	if firstTeacher == secondTeacher || firstStatus != "accepted" || secondStatus != "accepted" {
+		t.Fatalf("project supervision assignments crossed: first=(%d,%s) second=(%d,%s)", firstTeacher, firstStatus, secondTeacher, secondStatus)
+	}
+	w := call(t, a, "GET", "/api/projects", nil, student)
+	expect(t, w, 200)
+	var projects []Project
+	if err := json.Unmarshal(w.Body.Bytes(), &projects); err != nil {
+		t.Fatal(err)
+	}
+	if len(projects) != 2 {
+		t.Fatalf("student should see both projects, got %d: %+v", len(projects), projects)
+	}
+	for _, project := range projects {
+		if project.ID == firstProject && project.TeacherID != firstTeacher {
+			t.Fatalf("first project's supervisor was overwritten: %+v", project)
+		}
+		if project.ID == secondProject && !strings.Contains(project.TeamMembers, "Second project member") {
+			t.Fatalf("second project's team members missing or mixed: %+v", project)
+		}
 	}
 }
