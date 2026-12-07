@@ -221,7 +221,7 @@ func (a *App) supervisorToolReviewQueue(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	out := []map[string]any{}
-	rows, err := a.db.Query(`SELECT x.id,x.project_id,p.title,s.name,x.feature_key,x.title,x.fields_json,x.created_at FROM research_tool_records x JOIN projects p ON p.id=x.project_id JOIN users s ON s.id=p.student_id WHERE p.teacher_id=? ORDER BY x.updated_at DESC`, u.ID)
+	rows, err := a.db.Query(`SELECT x.id,x.project_id,p.title,s.name,x.feature_key,x.title,x.fields_json,x.created_at FROM research_tool_records x JOIN projects p ON p.id=x.project_id JOIN users s ON s.id=p.student_id WHERE p.teacher_id=? AND x.feature_key <> 'authorship-agreement' ORDER BY x.updated_at DESC`, u.ID)
 	if err != nil {
 		fail(w, 500, "Could not load research tool submissions.")
 		return

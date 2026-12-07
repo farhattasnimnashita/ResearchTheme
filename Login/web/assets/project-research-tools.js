@@ -72,18 +72,6 @@
                 { key: "wellbeing_note", label: "Wellbeing Note", type: "textarea", rows: 2, hint: "Keep this respectful and work-related. Do not enter private health information." }
             ]
         },
-        "authorship-agreement": {
-            intro: "Each student submits only their own contribution using their signed-in account. Everyone in the project can view the full author list, but only the contributor can edit or delete their own record.",
-            fields: [
-                { key: "proposed_order", label: "Proposed Author Order", type: "number", required: true, min: 1, step: 1 },
-                { key: "contribution_roles", label: "Contribution Roles", type: "textarea", required: true, rows: 3, placeholder: "Conceptualization, data curation, analysis, writing, visualization..." },
-                { key: "equal_contribution", label: "Equal Contribution", type: "checkbox" },
-                { key: "acknowledgment", label: "Acknowledgment", type: "textarea", rows: 2 },
-                { key: "agreement_status", label: "Agreement Status", type: "select", required: true, options: ["Not discussed", "Proposed", "Agreed", "Needs discussion", "Disputed"] },
-                { key: "review_date", label: "Review Date", type: "date" },
-                { key: "notes", label: "Notes / Follow-up", type: "textarea", rows: 2 }
-            ]
-        },
         "research-budget": {
             intro: "Submit a cost request with its amount first. Your supervisor reviews it; only accepted requests count toward the approved project budget total. Approval is handled by the supervisor, not selected in the student form.",
             fields: [
@@ -160,7 +148,6 @@
         "dataset-registry": "Dataset Registry",
         "task-dependencies": "Task Dependency Map",
         "team-workload": "Team Workload Insights",
-        "authorship-agreement": "Authorship & Contribution Agreement",
         "research-budget": "Research Budget Tracker",
         "project-export": "Project Export & Handover",
         "data-access-settings": "Data Access & Embargo Settings",
@@ -210,8 +197,21 @@
         const ctx = { members: [], tasks: [], papers: [], gaps: [], questions: [] };
         await Promise.all([
             api(`/api/workspace/${projectID}/members`).then(value => { ctx.members = Array.isArray(value) ? value : []; }).catch(() => {}),
-            api(`/api/workspace/${projectID}/records`).then(value => {
-                ctx.tasks = (Array.isArray(value) ? value : []).filter(item => item.kind === "task" || item.kind === "milestone");
+            api(`/api/workspace/${projectID}/records`).then(async value => {
+                const tasks = (Array.isArray(value) ? value : []).filter(item => item.kind === "task");
+                try {
+                    const milestoneData = await api(`/api/milestones?project_id=${projectID}`);
+                    const milestones = Array.isArray(milestoneData?.milestones) ? milestoneData.milestones : [];
+                    tasks.push(...milestones.flatMap(milestone => (milestone.member_progress || []).map(member => ({
+                        id: `${milestone.id}-${member.student_id}`,
+                        kind: "milestone",
+                        title: milestone.title,
+                        progress: Number(member.progress) || 0,
+                        assignee_id: member.student_id,
+                        status: member.review_status === "approved" ? "completed" : member.review_status === "pending_review" ? "pending" : member.review_status === "revision_requested" || member.work_status === "in_progress" ? "active" : "planned"
+                    }))));
+                } catch (_) { /* Keep ordinary tasks available if milestone data is temporarily unavailable. */ }
+                ctx.tasks = tasks;
             }).catch(() => {}),
             api(`/api/research-tools/research-question-map?project_id=${projectID}`).then(value => { ctx.questions = Array.isArray(value) ? value : []; }).catch(() => {})
         ]);
@@ -312,9 +312,9 @@
     }
 
     function createRecordCard(feature, record, ctx, refresh) {
-        const card = el("article", `rt-record-card${feature === "dataset-registry" ? " rt-dataset-card" : feature === "authorship-agreement" ? " rt-author-record-card" : ""}`);
+        const card = el("article", `rt-record-card${feature === "dataset-registry" ? " rt-dataset-card" : ""}`);
         const header = el("div", "rt-record-heading");
-        const badgeText = feature === "dataset-registry" ? `${record.fields?.approval_status || "Pending approval"} · ${record.fields?.sensitivity || "Dataset"}` : feature === "authorship-agreement" ? (record.fields?.agreement_status || "Proposed") : feature === "research-budget" ? (record.fields?.approval_status || "Pending") : labels[feature];
+        const badgeText = feature === "dataset-registry" ? `${record.fields?.approval_status || "Pending approval"} · ${record.fields?.sensitivity || "Dataset"}` : feature === "research-budget" ? (record.fields?.approval_status || "Pending") : labels[feature];
         header.append(el("h3", "", record.title || labels[feature]), el("span", `rt-record-badge${feature === "dataset-registry" ? ` sensitivity-badge sensitivity-${safe(record.fields?.sensitivity).toLowerCase()}` : ""}`, badgeText));
         card.appendChild(header);
         if (feature === "citation-manager") {
@@ -608,60 +608,7 @@
             return;
         }
 
-        if (feature === "authorship-agreement") {
-            const statusCounts = { Agreed: 0, Proposed: 0, "Needs discussion": 0, Disputed: 0, "Not discussed": 0 };
-            records.forEach(record => {
-                const key = Object.keys(statusCounts).find(item => item.toLowerCase() === safe(record.fields?.agreement_status).toLowerCase());
-                if (key) statusCounts[key] += 1;
-            });
-            const agreed = statusCounts.Agreed;
-            const pending = records.length - agreed;
-            const metrics = el("div", "rt-visual-metric-grid");
-            metrics.append(
-                visualMetric("Listed authors", records.length, "Team members in the proposed author list", "♙"),
-                visualMetric("Agreed", agreed, "Members marked as agreed", "✓"),
-                visualMetric("Needs alignment", pending, "Proposed, pending or disputed", "↔")
-            );
-            visuals.appendChild(metrics);
-            const filters = el("div", "rt-visual-filter-row");
-            const filterOptions = ["All", ...Object.keys(statusCounts)];
-            filterOptions.forEach(status => {
-                const button = el("button", "rt-visual-filter", `${status} · ${status === "All" ? records.length : statusCounts[status]}`);
-                button.type = "button";
-                if ((status === "All" && !instance.visualFilter) || (instance.visualFilter === status)) button.classList.add("is-active");
-                button.addEventListener("click", () => { instance.visualFilter = status === "All" ? null : status; instance.renderRecords?.(); });
-                filters.appendChild(button);
-            });
-            visuals.appendChild(filters);
-            const panel = el("section", "rt-visual-panel rt-authorship-panel");
-            panel.append(el("span", "rt-visual-kicker", "AUTHOR ORDER PREVIEW"), el("h3", "", "Contribution lineup"), el("p", "rt-visual-description", "Confirmed project members appear automatically. Saved contribution records add proposed order, roles and agreement status."));
-            const ordered = records.slice().sort((a, b) => (Number(a.fields?.proposed_order) || 9999) - (Number(b.fields?.proposed_order) || 9999));
-            const savedMemberIDs = new Set(ordered.map(record => safe(record.fields?.member_id)));
-            const lineup = el("div", "rt-author-lineup");
-            ordered.forEach(record => {
-                const memberID = safe(record.fields?.member_id);
-                const member = instance.context.members.find(item => safe(item.id ?? item.user_id) === memberID);
-                const name = member?.name || member?.full_name || `Member #${memberID || "?"}`;
-                const card = el("article", "rt-author-card");
-                const number = Number(record.fields?.proposed_order) || "—";
-                const status = record.fields?.agreement_status || "Not discussed";
-                card.append(el("span", "rt-author-order", String(number)), el("strong", "", name), el("span", `rt-author-status status-${safe(status).toLowerCase().replace(/\s+/g, "-")}`, status));
-                const roles = safe(record.fields?.contribution_roles).split(/[,;\n]+/).map(role => role.trim()).filter(Boolean).slice(0, 5);
-                const roleWrap = el("div", "rt-author-roles");
-                roles.forEach(role => roleWrap.appendChild(el("span", "rt-role-chip", role)));
-                if (roles.length) card.appendChild(roleWrap);
-                lineup.appendChild(card);
-            });
-            instance.context.members.filter(member => !savedMemberIDs.has(safe(member.id ?? member.user_id))).forEach(member => {
-                const card = el("article", "rt-author-card is-unrecorded");
-                card.append(el("span", "rt-author-order", "—"), el("strong", "", member.name || member.full_name || "Team member"), el("span", "rt-author-status status-not-recorded", "Contribution not recorded"));
-                card.appendChild(el("div", "rt-author-roles", "Add contribution details when the team agrees on authorship."));
-                lineup.appendChild(card);
-            });
-            if (!lineup.children.length) lineup.appendChild(el("p", "rt-visual-empty", "Confirmed team members will appear here when the project team is available."));
-            panel.appendChild(lineup);
-            visuals.appendChild(panel);
-        }
+
     }
 
     function setStatus(feature, message, isError = false) {
@@ -740,7 +687,7 @@
             option.textContent = project.title;
             projectSelect.appendChild(option);
         });
-        const autoLoadVisualProject = ["risk-decision-log", "dataset-registry", "team-workload", "authorship-agreement", "research-budget"].includes(feature);
+        const autoLoadVisualProject = ["risk-decision-log", "dataset-registry", "team-workload", "research-budget"].includes(feature);
         if (projects.length && autoLoadVisualProject) projectSelect.value = String(projects[0].id);
         projectLabel.appendChild(projectSelect);
         projectRow.append(projectLabel, el("span", "rt-project-hint", "Records are saved to the selected project and shared with people who can access that project."));
@@ -837,12 +784,6 @@
         addButton.addEventListener("click", () => {
             form.reset();
             instance.currentID = 0;
-            if (feature === "authorship-agreement") {
-                const orderControl = controls.get("proposed_order");
-                const statusControl = controls.get("agreement_status");
-                if (orderControl) orderControl.value = String(Math.max(0, ...instance.records.map(item => Number(item.fields?.proposed_order) || 0)) + 1);
-                if (statusControl) statusControl.value = "Proposed";
-            }
             if (feature === "risk-decision-log" && controls.get("entry_type")) {
                 controls.get("entry_type").value = "Risk";
                 controls.get("entry_type").dispatchEvent(new Event("change"));
@@ -855,7 +796,7 @@
         });
         root.append(addButton, formDialog);
         const dialogHeading = el("div", "rt-dialog-heading");
-        dialogHeading.append(el("div", "rt-dialog-title", feature === "risk-decision-log" ? "Add risk or decision" : feature === "dataset-registry" ? "Register a dataset" : "Update authorship details"));
+        dialogHeading.append(el("div", "rt-dialog-title", feature === "risk-decision-log" ? "Add risk or decision" : feature === "dataset-registry" ? "Register a dataset" : "Add research tool record"));
         const dialogClose = el("button", "rt-dialog-close", "×");
         dialogClose.type = "button";
         dialogClose.setAttribute("aria-label", "Close form");
@@ -943,9 +884,6 @@
                     safe(record.fields?.likelihood).toLowerCase() === instance.visualFilter.likelihood.toLowerCase() &&
                     safe(record.fields?.impact).toLowerCase() === instance.visualFilter.impact.toLowerCase());
             }
-            if (instance.visualFilter && feature === "authorship-agreement") {
-                matches = matches.filter(record => safe(record.fields?.agreement_status).toLowerCase() === instance.visualFilter.toLowerCase());
-            }
             list.replaceChildren();
             renderFeatureVisuals(instance, matches);
             empty.hidden = matches.length > 0;
@@ -978,12 +916,6 @@
         function resetForm() {
             form.reset();
             instance.currentID = 0;
-            if (feature === "authorship-agreement") {
-                const orderControl = controls.get("proposed_order");
-                const statusControl = controls.get("agreement_status");
-                if (orderControl) orderControl.value = String(Math.max(0, ...instance.records.map(item => Number(item.fields?.proposed_order) || 0)) + 1);
-                if (statusControl) statusControl.value = "Proposed";
-            }
             if (feature === "risk-decision-log" && controls.get("entry_type")) {
                 controls.get("entry_type").value = "Risk";
                 controls.get("entry_type").dispatchEvent(new Event("change"));
@@ -1059,7 +991,7 @@
         if (!projects.length) {
             projectSelect.disabled = true;
             empty.textContent = "No accessible research project found. Create or join a project first.";
-        } else if (["risk-decision-log", "dataset-registry", "authorship-agreement"].includes(feature)) {
+        } else if (["risk-decision-log", "dataset-registry"].includes(feature)) {
             await loadProjectContext();
             await loadRecords();
         }

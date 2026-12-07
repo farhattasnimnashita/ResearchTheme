@@ -204,7 +204,6 @@ html[data-theme="dark"] body main :is(
     .rt-visual-panel,
     .rt-dataset-overview,
     .rt-dataset-card,
-    .rt-author-card,
     .rt-workload-metric,
     .rt-workload-member,
     .rt-workload-distribution,
@@ -407,8 +406,7 @@ html[data-theme="dark"] body main :is(
     .literature-paper-tag,
     .literature-paper-count,
     .rt-record-badge,
-    .rt-dataset-version,
-    .rt-author-status
+    .rt-dataset-version
 ) {
     background: #49303D !important;
     color: #FFD5E1 !important;

@@ -442,3 +442,75 @@ func TestNotificationRouteForProjectRecords(t *testing.T) {
 		t.Fatalf("teacher task notification route = %q", got)
 	}
 }
+
+func TestMilestoneProgressAndReviewsAreIndependentPerStudent(t *testing.T) {
+	a, links := setup(t)
+	a.limits = nil
+	for _, v := range []struct{ email, role string }{
+		{"owner@example.com", "student"},
+		{"supervisor@example.com", "teacher"},
+		{"outsider@example.com", "teacher"},
+		{"teammate@example.com", "student"},
+	} {
+		register(t, a, v.email, v.role)
+		verifyUser(t, a, links, v.email)
+	}
+	owner := loginUser(t, a, "owner@example.com", "student")
+	teacher := loginUser(t, a, "supervisor@example.com", "teacher")
+	teammate := loginUser(t, a, "teammate@example.com", "student")
+	pid := makeProject(t, a, owner)
+	var teacherID, ownerID, teammateID int64
+	if err := a.db.QueryRow("SELECT id FROM users WHERE email='supervisor@example.com'").Scan(&teacherID); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.QueryRow("SELECT id FROM users WHERE email='owner@example.com'").Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.QueryRow("SELECT id FROM users WHERE email='teammate@example.com'").Scan(&teammateID); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, callNL(t, a, "POST", "/api/projects/"+itoa(pid)+"/submit", map[string]any{"teacher_id": teacherID, "abstract": "A substantial research idea about collaborative research milestones."}, owner), 200)
+	if _, err := a.db.Exec("INSERT INTO team_members(project_id,user_id) VALUES(?,?)", pid, teammateID); err != nil {
+		t.Fatal(err)
+	}
+
+	id := createdID(t, a, teacher, "/api/milestones", map[string]any{
+		"project_id": pid, "title": "Shared research stage", "stage": "Methodology", "body": "Complete the method section",
+	})
+	path := "/api/milestones/" + itoa(id)
+	expect(t, callNL(t, a, "POST", path+"/update", map[string]any{"progress": 25}, owner), 200)
+	expect(t, callNL(t, a, "POST", path+"/update", map[string]any{"progress": 70}, teammate), 200)
+
+	ownerView := getMilestones(t, a, owner, "").Milestones[0]
+	teammateView := getMilestones(t, a, teammate, "").Milestones[0]
+	teacherView := getMilestones(t, a, teacher, "").Milestones[0]
+	if ownerView.Progress != 25 || teammateView.Progress != 70 || len(teacherView.MemberProgress) != 2 {
+		t.Fatalf("student progress was not stored separately: owner=%d teammate=%d members=%+v", ownerView.Progress, teammateView.Progress, teacherView.MemberProgress)
+	}
+
+	expect(t, callNL(t, a, "POST", path+"/submit", map[string]any{"note": "Owner's methodology draft"}, owner), 200)
+	expect(t, callNL(t, a, "POST", path+"/submit", map[string]any{"note": "Teammate's methodology draft"}, teammate), 200)
+	teacherView = getMilestones(t, a, teacher, "").Milestones[0]
+	if len(teacherView.Submissions) != 2 || teacherView.Submissions[0].SubmittedByID == teacherView.Submissions[1].SubmittedByID {
+		t.Fatalf("teacher did not receive individually attributed submissions: %+v", teacherView.Submissions)
+	}
+
+	var ownerSubmission int64
+	for _, submission := range teacherView.Submissions {
+		if submission.SubmittedByID == ownerID {
+			ownerSubmission = submission.ID
+		}
+	}
+	if ownerSubmission == 0 {
+		t.Fatal("could not locate the owner's submission")
+	}
+	expect(t, callNL(t, a, "POST", path+"/review", map[string]any{"submission_id": ownerSubmission, "decision": "approve", "reason": "Good work"}, teacher), 200)
+	ownerView = getMilestones(t, a, owner, "").Milestones[0]
+	teammateView = getMilestones(t, a, teammate, "").Milestones[0]
+	if ownerView.ReviewStatus != reviewApproved || teammateView.ReviewStatus != reviewPending {
+		t.Fatalf("reviewing one student changed another student's state: owner=%s teammate=%s", ownerView.ReviewStatus, teammateView.ReviewStatus)
+	}
+	if len(ownerView.Submissions) != 1 || len(teammateView.Submissions) != 1 {
+		t.Fatal("students should see only their own submission history")
+	}
+}

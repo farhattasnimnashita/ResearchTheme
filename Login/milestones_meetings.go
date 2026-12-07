@@ -5,10 +5,11 @@ package main
 // The feature deliberately reuses the existing workspace_records table (kinds
 // "milestone" and "meeting"), workspace_history (version trail), workspace_files
 // (Files & Feedback evidence) and workspace_notifications. Only the data that the
-// generic record cannot express lives in four small side tables:
+// generic record cannot express lives in side tables:
 //
-//	milestone_state        independent student-work / teacher-review status
-//	milestone_submissions  submission + review history
+//	milestone_state        shared research-stage metadata (legacy status fallback)
+//	milestone_member_state each student's independent progress and review state
+//	milestone_submissions  per-student submission + review history
 //	meeting_details        duration, alternative time, reasons, discussion notes
 //	meeting_items          decisions and action items
 //
@@ -61,6 +62,20 @@ func migrateMilestonesMeetings(db *Database) error {
 			reviewed_at BIGINT NOT NULL DEFAULT 0
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_milestone_submissions_record ON milestone_submissions(record_id, id)`,
+		`CREATE TABLE IF NOT EXISTS milestone_member_state (
+            record_id BIGINT NOT NULL REFERENCES workspace_records(id) ON DELETE CASCADE,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            progress BIGINT NOT NULL DEFAULT 0,
+            work_status TEXT NOT NULL DEFAULT 'not_started',
+            review_status TEXT NOT NULL DEFAULT 'none',
+            review_reason TEXT NOT NULL DEFAULT '',
+            submitted_at BIGINT NOT NULL DEFAULT 0,
+            reviewed_at BIGINT NOT NULL DEFAULT 0,
+            reviewed_by BIGINT REFERENCES users(id),
+            updated_at BIGINT NOT NULL DEFAULT 0,
+            PRIMARY KEY(record_id,user_id)
+        )`,
+		`CREATE INDEX IF NOT EXISTS idx_milestone_member_state_user ON milestone_member_state(user_id,record_id)`,
 		`CREATE TABLE IF NOT EXISTS meeting_details (
 			record_id BIGINT PRIMARY KEY REFERENCES workspace_records(id) ON DELETE CASCADE,
 			duration_min BIGINT NOT NULL DEFAULT 60,
@@ -310,32 +325,48 @@ const (
 )
 
 type milestoneSubmission struct {
-	ID          int64    `json:"id"`
-	SubmittedBy string   `json:"submitted_by"`
-	Note        string   `json:"note"`
-	Evidence    []string `json:"evidence"`
-	Progress    int      `json:"progress"`
-	SubmittedAt int64    `json:"submitted_at"`
-	Decision    string   `json:"decision"`
-	Reason      string   `json:"reason"`
-	ReviewedBy  string   `json:"reviewed_by"`
-	ReviewedAt  int64    `json:"reviewed_at"`
+	ID            int64    `json:"id"`
+	SubmittedByID int64    `json:"submitted_by_id"`
+	SubmittedBy   string   `json:"submitted_by"`
+	Note          string   `json:"note"`
+	Evidence      []string `json:"evidence"`
+	Progress      int      `json:"progress"`
+	SubmittedAt   int64    `json:"submitted_at"`
+	Decision      string   `json:"decision"`
+	Reason        string   `json:"reason"`
+	ReviewedBy    string   `json:"reviewed_by"`
+	ReviewedAt    int64    `json:"reviewed_at"`
+}
+
+type milestoneMemberProgress struct {
+	StudentID    int64  `json:"student_id"`
+	StudentName  string `json:"student_name"`
+	Progress     int    `json:"progress"`
+	WorkStatus   string `json:"work_status"`
+	ReviewStatus string `json:"review_status"`
+	ReviewReason string `json:"review_reason"`
+	SubmittedAt  int64  `json:"submitted_at"`
+	ReviewedAt   int64  `json:"reviewed_at"`
+	ReviewedBy   string `json:"reviewed_by"`
+	ReviewerID   int64  `json:"-"`
+	UpdatedAt    int64  `json:"updated_at"`
 }
 
 type milestoneView struct {
 	WorkspaceRecord
-	ProjectTitle    string                `json:"project_title"`
-	Stage           string                `json:"stage"`
-	CustomStageName string                `json:"custom_stage_name"`
-	DeadlineStatus  string                `json:"deadline_status"`
-	WorkStatus      string                `json:"work_status"`
-	ReviewStatus    string                `json:"review_status"`
-	ReviewReason    string                `json:"review_reason"`
-	SubmittedAt     int64                 `json:"submitted_at"`
-	ReviewedAt      int64                 `json:"reviewed_at"`
-	ReviewedBy      string                `json:"reviewed_by"`
-	Overdue         bool                  `json:"overdue"`
-	Submissions     []milestoneSubmission `json:"submissions"`
+	ProjectTitle    string                    `json:"project_title"`
+	MemberProgress  []milestoneMemberProgress `json:"member_progress"`
+	Stage           string                    `json:"stage"`
+	CustomStageName string                    `json:"custom_stage_name"`
+	DeadlineStatus  string                    `json:"deadline_status"`
+	WorkStatus      string                    `json:"work_status"`
+	ReviewStatus    string                    `json:"review_status"`
+	ReviewReason    string                    `json:"review_reason"`
+	SubmittedAt     int64                     `json:"submitted_at"`
+	ReviewedAt      int64                     `json:"reviewed_at"`
+	ReviewedBy      string                    `json:"reviewed_by"`
+	Overdue         bool                      `json:"overdue"`
+	Submissions     []milestoneSubmission     `json:"submissions"`
 }
 
 // legacyState derives the independent statuses for a record that predates the
@@ -390,6 +421,161 @@ func milestoneDeadlineStatus(dueAt, now int64, reviewStatus string) string {
 	return "due_soon"
 }
 
+// ensureMilestoneMemberStates creates one independent progress row for every
+// student on the project. The milestone itself remains a single shared record.
+func ensureMilestoneMemberStates(q queryer, recordID, projectID int64) error {
+	rows, err := q.Query(`SELECT student_id FROM projects WHERE id=? UNION SELECT tm.user_id FROM team_members tm JOIN users u ON u.id=tm.user_id WHERE tm.project_id=? AND u.role='student'`, projectID, projectID)
+	if err != nil {
+		return err
+	}
+	ids := []int64{}
+	for rows.Next() {
+		var id int64
+		if err = rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	for _, id := range ids {
+		if _, err = q.Exec(`INSERT INTO milestone_member_state(record_id,user_id) VALUES(?,?) ON CONFLICT(record_id,user_id) DO NOTHING`, recordID, id); err != nil {
+			return err
+		}
+	}
+	// Preserve work submitted before this per-student table existed. Only rows
+	// that have never been edited in the new model are eligible for backfill.
+	history, err := q.Query(`SELECT s.submitted_by,s.progress,s.submitted_at,s.decision,s.reason,s.reviewed_at,s.reviewed_by FROM milestone_submissions s WHERE s.record_id=? ORDER BY s.id`, recordID)
+	if err != nil {
+		return err
+	}
+	type legacySubmission struct {
+		user             int64
+		progress         int
+		submitted        int64
+		decision, reason string
+		reviewed         int64
+		reviewer         sql.NullInt64
+	}
+	latest := map[int64]legacySubmission{}
+	for history.Next() {
+		var item legacySubmission
+		if err = history.Scan(&item.user, &item.progress, &item.submitted, &item.decision, &item.reason, &item.reviewed, &item.reviewer); err != nil {
+			history.Close()
+			return err
+		}
+		latest[item.user] = item
+	}
+	if err = history.Err(); err != nil {
+		history.Close()
+		return err
+	}
+	history.Close()
+	for _, item := range latest {
+		work, review := workSubmitted, reviewPending
+		var reviewer any
+		reviewedAt := item.reviewed
+		if item.decision == "approved" {
+			review = reviewApproved
+		} else if item.decision == "revision_requested" {
+			review = reviewRevision
+			work = workInProgress
+		} else if item.decision != "pending" {
+			continue
+		}
+		if item.reviewer.Valid {
+			reviewer = item.reviewer.Int64
+		}
+		if _, err = q.Exec(`UPDATE milestone_member_state SET progress=?,work_status=?,review_status=?,review_reason=?,submitted_at=?,reviewed_at=?,reviewed_by=? WHERE record_id=? AND user_id=? AND updated_at=0 AND review_status='none'`, item.progress, work, review, item.reason, item.submitted, reviewedAt, reviewer, recordID, item.user); err != nil {
+			return err
+		}
+	}
+	// Before this migration, progress lived on the shared workspace record.
+	// Keep that legacy baseline visible to current team members who have no
+	// individually attributable submission yet; later edits are independent.
+	var progress int
+	var legacyStatus, sharedFeedback, legacyFeedback, work, review string
+	var updatedAt, submittedAt, reviewedAt int64
+	var reviewer sql.NullInt64
+	err = q.QueryRow(`SELECT r.progress,r.status,r.feedback,r.updated_at,COALESCE(s.work_status,''),COALESCE(s.review_status,''),COALESCE(s.review_reason,''),COALESCE(s.submitted_at,0),COALESCE(s.reviewed_at,0),s.reviewed_by FROM workspace_records r LEFT JOIN milestone_state s ON s.record_id=r.id WHERE r.id=?`, recordID).Scan(&progress, &legacyStatus, &sharedFeedback, &updatedAt, &work, &review, &legacyFeedback, &submittedAt, &reviewedAt, &reviewer)
+	if err != nil {
+		return err
+	}
+	if work == "" || review == "" {
+		work, review = legacyState(WorkspaceRecord{Status: legacyStatus, Progress: progress})
+	}
+	var legacyReviewer any
+	if len(latest) > 0 {
+		// The old global review state may describe one of the users whose
+		// submission was backfilled above. Do not copy that decision to the
+		// other teammates who have no submission of their own.
+		legacyWork := work
+		work, review = workNotStarted, reviewNone
+		if progress > 0 || legacyStatus == "active" || legacyWork == workInProgress {
+			work = workInProgress
+		}
+		legacyFeedback, submittedAt, reviewedAt = "", 0, 0
+	} else {
+		if legacyFeedback == "" {
+			legacyFeedback = sharedFeedback
+		}
+		if reviewer.Valid {
+			legacyReviewer = reviewer.Int64
+		}
+	}
+	if _, err = q.Exec(`UPDATE milestone_member_state SET progress=?,work_status=?,review_status=?,review_reason=?,submitted_at=?,reviewed_at=?,reviewed_by=?,updated_at=? WHERE record_id=? AND updated_at=0 AND review_status='none'`, progress, work, review, legacyFeedback, submittedAt, reviewedAt, legacyReviewer, updatedAt, recordID); err != nil {
+		return err
+	}
+	return nil
+}
+
+func loadMilestoneMemberProgress(q queryer, recordID int64) ([]milestoneMemberProgress, error) {
+	rows, err := q.Query(`SELECT s.user_id,u.name,s.progress,s.work_status,s.review_status,s.review_reason,s.submitted_at,s.reviewed_at,COALESCE(rv.name,''),COALESCE(s.reviewed_by,0),s.updated_at FROM milestone_member_state s JOIN users u ON u.id=s.user_id LEFT JOIN users rv ON rv.id=s.reviewed_by WHERE s.record_id=? ORDER BY lower(u.name)`, recordID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []milestoneMemberProgress{}
+	for rows.Next() {
+		var m milestoneMemberProgress
+		if err = rows.Scan(&m.StudentID, &m.StudentName, &m.Progress, &m.WorkStatus, &m.ReviewStatus, &m.ReviewReason, &m.SubmittedAt, &m.ReviewedAt, &m.ReviewedBy, &m.ReviewerID, &m.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func writeMilestoneMemberState(q queryer, recordID, userID int64, progress int, work, review, reason string, submitted, reviewed int64, reviewer any, updated int64) error {
+	_, err := q.Exec(`INSERT INTO milestone_member_state(record_id,user_id,progress,work_status,review_status,review_reason,submitted_at,reviewed_at,reviewed_by,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(record_id,user_id) DO UPDATE SET progress=excluded.progress,work_status=excluded.work_status,review_status=excluded.review_status,review_reason=excluded.review_reason,submitted_at=excluded.submitted_at,reviewed_at=excluded.reviewed_at,reviewed_by=excluded.reviewed_by,updated_at=excluded.updated_at`,
+		recordID, userID, progress, work, review, reason, submitted, reviewed, reviewer, updated)
+	return err
+}
+
+func approvedCount(members []milestoneMemberProgress) int {
+	n := 0
+	for _, m := range members {
+		if m.ReviewStatus == reviewApproved {
+			n++
+		}
+	}
+	return n
+}
+
+func memberStateForUser(members []milestoneMemberProgress, userID int64) milestoneMemberProgress {
+	for _, m := range members {
+		if m.StudentID == userID {
+			return m
+		}
+	}
+	return milestoneMemberProgress{StudentID: userID, WorkStatus: workNotStarted, ReviewStatus: reviewNone}
+}
+
 func (a *App) milestones(w http.ResponseWriter, r *http.Request) {
 	u, ok := a.requireUser(w, r)
 	if !ok {
@@ -411,16 +597,78 @@ func (a *App) milestones(w http.ResponseWriter, r *http.Request) {
 			fail(w, 500, "Could not load milestones.")
 			return
 		}
-		defer rows.Close()
+		raw := []milestoneView{}
 		for rows.Next() {
 			var v milestoneView
 			if rows.Scan(&v.ID, &v.ProjectID, &v.AuthorID, &v.Author, &v.Kind, &v.Title, &v.Body, &v.Link, &v.Status, &v.Feedback, &v.DueAt, &v.Progress, &v.Score, &v.Criteria, &v.AssigneeID, &v.ParentID, &v.UpdatedAt, &v.Stage, &v.CustomStageName, &v.WorkStatus, &v.ReviewStatus, &v.ReviewReason, &v.SubmittedAt, &v.ReviewedAt, &v.ReviewedBy) != nil {
+				rows.Close()
 				fail(w, 500, "Could not read milestones.")
 				return
 			}
-			if v.WorkStatus == "" || v.ReviewStatus == "" {
-				v.WorkStatus, v.ReviewStatus = legacyState(v.WorkspaceRecord)
-				v.ReviewReason = v.Feedback
+			raw = append(raw, v)
+		}
+		if rows.Err() != nil {
+			rows.Close()
+			fail(w, 500, "Could not read milestones.")
+			return
+		}
+		rows.Close()
+		for _, v := range raw {
+			if err := ensureMilestoneMemberStates(a.db, v.ID, v.ProjectID); err != nil {
+				fail(w, 500, "Could not load team progress.")
+				return
+			}
+			v.MemberProgress, err = loadMilestoneMemberProgress(a.db, v.ID)
+			if err != nil {
+				fail(w, 500, "Could not load team progress.")
+				return
+			}
+			if u.Role == "student" {
+				own := memberStateForUser(v.MemberProgress, u.ID)
+				v.Progress, v.WorkStatus, v.ReviewStatus = own.Progress, own.WorkStatus, own.ReviewStatus
+				v.ReviewReason, v.SubmittedAt, v.ReviewedAt, v.ReviewedBy = own.ReviewReason, own.SubmittedAt, own.ReviewedAt, own.ReviewedBy
+				v.Status = milestoneRecordStatus(own.WorkStatus, own.ReviewStatus)
+				v.Feedback = own.ReviewReason
+				if own.UpdatedAt > v.UpdatedAt {
+					v.UpdatedAt = own.UpdatedAt
+				}
+			} else {
+				v.Progress = 0
+				pending, revision, active := false, false, false
+				for _, member := range v.MemberProgress {
+					v.Progress += member.Progress
+					pending = pending || member.ReviewStatus == reviewPending
+					revision = revision || member.ReviewStatus == reviewRevision
+					active = active || member.WorkStatus == workInProgress || member.WorkStatus == workSubmitted
+					if member.ReviewReason != "" {
+						v.ReviewReason = member.ReviewReason
+					}
+					if member.SubmittedAt > v.SubmittedAt {
+						v.SubmittedAt = member.SubmittedAt
+					}
+					if member.ReviewedAt > v.ReviewedAt {
+						v.ReviewedAt, v.ReviewedBy = member.ReviewedAt, member.ReviewedBy
+					}
+					if member.UpdatedAt > v.UpdatedAt {
+						v.UpdatedAt = member.UpdatedAt
+					}
+				}
+				if len(v.MemberProgress) > 0 {
+					v.Progress /= len(v.MemberProgress)
+				}
+				v.WorkStatus, v.ReviewStatus = workNotStarted, reviewNone
+				if active {
+					v.WorkStatus = workInProgress
+				}
+				if pending {
+					v.WorkStatus, v.ReviewStatus = workSubmitted, reviewPending
+				} else if revision {
+					v.ReviewStatus = reviewRevision
+				} else if len(v.MemberProgress) > 0 && approvedCount(v.MemberProgress) == len(v.MemberProgress) {
+					v.WorkStatus, v.ReviewStatus = workSubmitted, reviewApproved
+				}
+				v.Status = milestoneRecordStatus(v.WorkStatus, v.ReviewStatus)
+				v.Feedback = v.ReviewReason
 			}
 			v.ProjectTitle = scopedTitle(projects, v.ProjectID)
 			v.Overdue = v.DueAt > 0 && v.DueAt < now && v.ReviewStatus != reviewApproved
@@ -429,11 +677,13 @@ func (a *App) milestones(w http.ResponseWriter, r *http.Request) {
 			byRecord[v.ID] = len(list)
 			list = append(list, v)
 		}
-		if rows.Err() != nil {
-			fail(w, 500, "Could not read milestones.")
-			return
+		subSQL := "SELECT s.id,s.record_id,s.submitted_by,u.name,s.note,s.evidence,s.progress,s.submitted_at,s.decision,s.reason,COALESCE(rv.name,''),s.reviewed_at FROM milestone_submissions s JOIN users u ON u.id=s.submitted_by LEFT JOIN users rv ON rv.id=s.reviewed_by WHERE s.project_id IN (" + placeholders(len(args)) + ")"
+		subArgs := append([]any{}, args...)
+		if u.Role == "student" {
+			subSQL += " AND s.submitted_by=?"
+			subArgs = append(subArgs, u.ID)
 		}
-		subs, err := a.db.Query("SELECT s.id,s.record_id,u.name,s.note,s.evidence,s.progress,s.submitted_at,s.decision,s.reason,COALESCE(rv.name,''),s.reviewed_at FROM milestone_submissions s JOIN users u ON u.id=s.submitted_by LEFT JOIN users rv ON rv.id=s.reviewed_by WHERE s.project_id IN ("+placeholders(len(args))+") ORDER BY s.id", args...)
+		subs, err := a.db.Query(subSQL+" ORDER BY s.id", subArgs...)
 		if err != nil {
 			fail(w, 500, "Could not load submission history.")
 			return
@@ -443,7 +693,7 @@ func (a *App) milestones(w http.ResponseWriter, r *http.Request) {
 			var s milestoneSubmission
 			var rid int64
 			var evidence string
-			if subs.Scan(&s.ID, &rid, &s.SubmittedBy, &s.Note, &evidence, &s.Progress, &s.SubmittedAt, &s.Decision, &s.Reason, &s.ReviewedBy, &s.ReviewedAt) != nil {
+			if subs.Scan(&s.ID, &rid, &s.SubmittedByID, &s.SubmittedBy, &s.Note, &evidence, &s.Progress, &s.SubmittedAt, &s.Decision, &s.Reason, &s.ReviewedBy, &s.ReviewedAt) != nil {
 				fail(w, 500, "Could not read submission history.")
 				return
 			}
@@ -538,6 +788,9 @@ func (a *App) createMilestone(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		_, err = tx.Exec("INSERT INTO milestone_state(record_id,stage,custom_stage_name,work_status,review_status) VALUES(?,?,?,?,?)", id, in.Stage, in.CustomStageName, workNotStarted, reviewNone)
 	}
+	if err == nil {
+		err = ensureMilestoneMemberStates(tx, id, in.ProjectID)
+	}
 	var rec WorkspaceRecord
 	if err == nil {
 		rec, err = loadWorkspaceRecord(tx, id, "milestone")
@@ -619,22 +872,37 @@ func (a *App) updateMilestone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	teacher := u.Role == "teacher"
+	var own milestoneMemberProgress
 	if teacher {
 		if in.Progress != nil || in.WorkStatus != nil {
 			fail(w, 403, "Student progress can only be changed by the research team.")
 			return
 		}
-	} else if in.Title != nil || in.Body != nil || in.Stage != nil || in.CustomStageName != nil || in.DueAt != nil {
-		fail(w, 403, "Only the assigned teacher can edit milestone details or deadlines.")
-		return
-	}
-	if review == reviewApproved {
-		fail(w, 409, "Approved milestones are locked.")
-		return
-	}
-	if !teacher && review == reviewPending {
-		fail(w, 409, "This milestone is waiting for review and cannot be edited.")
-		return
+	} else {
+		if in.Title != nil || in.Body != nil || in.Stage != nil || in.CustomStageName != nil || in.DueAt != nil {
+			fail(w, 403, "Only the assigned teacher can edit milestone details or deadlines.")
+			return
+		}
+		if err := ensureMilestoneMemberStates(a.db, rec.ID, rec.ProjectID); err != nil {
+			fail(w, 500, "Could not load your milestone progress.")
+			return
+		}
+		members, err := loadMilestoneMemberProgress(a.db, rec.ID)
+		if err != nil {
+			fail(w, 500, "Could not load your milestone progress.")
+			return
+		}
+		own = memberStateForUser(members, u.ID)
+		work, review = own.WorkStatus, own.ReviewStatus
+		rec.Progress = own.Progress
+		if review == reviewApproved {
+			fail(w, 409, "Your work on this milestone has already been approved.")
+			return
+		}
+		if review == reviewPending {
+			fail(w, 409, "Your submission is waiting for review and cannot be edited.")
+			return
+		}
 	}
 	if in.Title != nil {
 		rec.Title = strings.TrimSpace(*in.Title)
@@ -643,7 +911,7 @@ func (a *App) updateMilestone(w http.ResponseWriter, r *http.Request) {
 		rec.Body = strings.TrimSpace(*in.Body)
 	}
 	customStageName := ""
-	a.db.QueryRow("SELECT custom_stage_name FROM milestone_state WHERE record_id=?", rec.ID).Scan(&customStageName)
+	_ = a.db.QueryRow("SELECT custom_stage_name FROM milestone_state WHERE record_id=?", rec.ID).Scan(&customStageName)
 	if in.Stage != nil {
 		stage = strings.TrimSpace(*in.Stage)
 	}
@@ -678,8 +946,38 @@ func (a *App) updateMilestone(w http.ResponseWriter, r *http.Request) {
 		}
 		work = *in.WorkStatus
 	}
-	if !teacher && review == reviewRevision && work == workNotStarted {
-		work = workInProgress
+	if !teacher {
+		if work == workNotStarted && rec.Progress > 0 {
+			work = workInProgress
+		}
+		now := time.Now().UnixMilli()
+		tx, err := a.db.Begin()
+		if err != nil {
+			fail(w, 500, "Could not save your progress.")
+			return
+		}
+		defer tx.Rollback()
+		var reviewer any
+		if own.ReviewerID > 0 {
+			reviewer = own.ReviewerID
+		}
+		err = writeMilestoneMemberState(tx, rec.ID, u.ID, rec.Progress, work, review, own.ReviewReason, own.SubmittedAt, own.ReviewedAt, reviewer, now)
+		snapshot := rec
+		snapshot.Status = milestoneRecordStatus(work, review)
+		snapshot.Feedback = own.ReviewReason
+		snapshot.UpdatedAt = nextUpdatedAt(rec.UpdatedAt)
+		if err == nil {
+			err = snapshotRecord(tx, u.ID, snapshot)
+		}
+		if err == nil {
+			err = tx.Commit()
+		}
+		if err != nil {
+			fail(w, 500, "Could not save your progress.")
+			return
+		}
+		reply(w, 200, map[string]any{"message": "Your milestone progress updated.", "progress": rec.Progress, "work_status": work, "review_status": review})
+		return
 	}
 	submitted, reviewed, reviewer := a.currentSubmittedAt(rec.ID)
 	reason := rec.Feedback
@@ -691,7 +989,7 @@ func (a *App) updateMilestone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec("UPDATE workspace_records SET title=?,body=?,due_at=?,progress=?,status=?,updated_at=? WHERE id=?", rec.Title, rec.Body, rec.DueAt, rec.Progress, rec.Status, rec.UpdatedAt, rec.ID)
+	_, err = tx.Exec("UPDATE workspace_records SET title=?,body=?,due_at=?,updated_at=? WHERE id=?", rec.Title, rec.Body, rec.DueAt, rec.UpdatedAt, rec.ID)
 	if err == nil {
 		err = a.writeMilestoneState(tx, rec.ID, stage, customStageName, work, review, reason, submitted, reviewed, reviewer)
 	}
@@ -760,13 +1058,22 @@ func (a *App) submitMilestone(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	rec, stage, work, review, ok := a.milestoneContext(w, u, pathInt(r, "id"))
+	rec, _, _, _, ok := a.milestoneContext(w, u, pathInt(r, "id"))
 	if !ok {
 		return
 	}
-	_ = work
-	if review != reviewNone && review != reviewRevision {
-		fail(w, 409, "This milestone is already waiting for review or has been approved.")
+	if err := ensureMilestoneMemberStates(a.db, rec.ID, rec.ProjectID); err != nil {
+		fail(w, 500, "Could not load your milestone progress.")
+		return
+	}
+	members, err := loadMilestoneMemberProgress(a.db, rec.ID)
+	if err != nil {
+		fail(w, 500, "Could not load your milestone progress.")
+		return
+	}
+	own := memberStateForUser(members, u.ID)
+	if own.ReviewStatus != reviewNone && own.ReviewStatus != reviewRevision {
+		fail(w, 409, "Your work is already waiting for review or has been approved.")
 		return
 	}
 	in.Note = strings.TrimSpace(in.Note)
@@ -779,37 +1086,34 @@ func (a *App) submitMilestone(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "Add a short note or attach evidence before submitting.")
 		return
 	}
+	progress := own.Progress
 	if in.Progress != nil {
 		if *in.Progress < 0 || *in.Progress > 100 {
 			fail(w, 400, "Progress must be between 0 and 100.")
 			return
 		}
-		rec.Progress = *in.Progress
+		progress = *in.Progress
 	}
 	encoded, _ := json.Marshal(evidence)
-	customStageName := a.currentCustomStageName(rec.ID)
 	now := time.Now().Unix()
-	rec.Status = milestoneRecordStatus(workSubmitted, reviewPending)
-	rec.Feedback = ""
-	if len(evidence) > 0 {
-		rec.Link = evidence[0]
-	}
-	rec.UpdatedAt = nextUpdatedAt(rec.UpdatedAt)
+	updated := time.Now().UnixMilli()
 	tx, err := a.db.Begin()
 	if err != nil {
 		fail(w, 500, "Could not submit milestone.")
 		return
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec("INSERT INTO milestone_submissions(record_id,project_id,submitted_by,note,evidence,progress,submitted_at) VALUES(?,?,?,?,?,?,?)", rec.ID, rec.ProjectID, u.ID, in.Note, string(encoded), rec.Progress, now)
+	_, err = tx.Exec("INSERT INTO milestone_submissions(record_id,project_id,submitted_by,note,evidence,progress,submitted_at) VALUES(?,?,?,?,?,?,?)", rec.ID, rec.ProjectID, u.ID, in.Note, string(encoded), progress, now)
 	if err == nil {
-		_, err = tx.Exec("UPDATE workspace_records SET link=?,status=?,feedback='',progress=?,updated_at=? WHERE id=?", rec.Link, rec.Status, rec.Progress, rec.UpdatedAt, rec.ID)
+		err = writeMilestoneMemberState(tx, rec.ID, u.ID, progress, workSubmitted, reviewPending, "", now, 0, nil, updated)
 	}
+	snapshot := rec
+	snapshot.Progress = progress
+	snapshot.Status = milestoneRecordStatus(workSubmitted, reviewPending)
+	snapshot.Feedback = ""
+	snapshot.UpdatedAt = nextUpdatedAt(rec.UpdatedAt)
 	if err == nil {
-		err = a.writeMilestoneState(tx, rec.ID, stage, customStageName, workSubmitted, reviewPending, "", now, 0, nil)
-	}
-	if err == nil {
-		err = snapshotRecord(tx, u.ID, rec)
+		err = snapshotRecord(tx, u.ID, snapshot)
 	}
 	if err == nil {
 		err = tx.Commit()
@@ -819,12 +1123,13 @@ func (a *App) submitMilestone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.notifyProjectTarget(rec.ProjectID, u.ID, "milestone", "Submitted for review: "+rec.Title, "milestone", rec.ID)
-	reply(w, 200, map[string]any{"message": "Submitted. Your supervisor will review it.", "review_status": reviewPending})
+	reply(w, 200, map[string]any{"message": "Submitted. Your supervisor will review your work.", "review_status": reviewPending})
 }
 
 type milestoneReviewInput struct {
-	Decision string `json:"decision"`
-	Reason   string `json:"reason"`
+	Decision     string `json:"decision"`
+	Reason       string `json:"reason"`
+	SubmissionID int64  `json:"submission_id"`
 }
 
 func (a *App) reviewMilestone(w http.ResponseWriter, r *http.Request) {
@@ -849,40 +1154,59 @@ func (a *App) reviewMilestone(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "Give a short correction reason so the team knows what to fix.")
 		return
 	}
-	rec, stage, work, review, ok := a.milestoneContext(w, u, pathInt(r, "id"))
+	rec, _, _, _, ok := a.milestoneContext(w, u, pathInt(r, "id"))
 	if !ok {
 		return
 	}
-	if review != reviewPending {
-		fail(w, 409, "Only milestones in Pending Review can be reviewed.")
+	var submissionID, studentID int64
+	var progress int
+	var submittedAt int64
+	var decisionNow string
+	if in.SubmissionID > 0 {
+		if err := a.db.QueryRow("SELECT id,submitted_by,progress,submitted_at,decision FROM milestone_submissions WHERE id=? AND record_id=? AND project_id=?", in.SubmissionID, rec.ID, rec.ProjectID).Scan(&submissionID, &studentID, &progress, &submittedAt, &decisionNow); err != nil {
+			fail(w, 404, "Submission unavailable.")
+			return
+		}
+	} else {
+		// Backwards compatibility for older teacher clients: review the newest
+		// pending submission, never a shared project-wide status.
+		if err := a.db.QueryRow("SELECT id,submitted_by,progress,submitted_at,decision FROM milestone_submissions WHERE record_id=? AND project_id=? AND decision='pending' ORDER BY id DESC LIMIT 1", rec.ID, rec.ProjectID).Scan(&submissionID, &studentID, &progress, &submittedAt, &decisionNow); err != nil {
+			fail(w, 409, "No pending student submission is available to review.")
+			return
+		}
+	}
+	if decisionNow != "pending" {
+		fail(w, 409, "This submission has already been reviewed.")
+		return
+	}
+	var role string
+	if err := a.db.QueryRow("SELECT role FROM users WHERE id=?", studentID).Scan(&role); err != nil || role != "student" {
+		fail(w, 409, "The submission owner is not a team student.")
 		return
 	}
 	now := time.Now().Unix()
-	newReview, decision, label := reviewApproved, "approved", "Approved"
+	newReview, decision, label, work := reviewApproved, "approved", "Approved", workSubmitted
 	if in.Decision == "revision" {
-		newReview, decision, label = reviewRevision, "revision_requested", "Revision requested"
-		work = workInProgress
+		newReview, decision, label, work = reviewRevision, "revision_requested", "Revision requested", workInProgress
 	}
-	rec.Status = milestoneRecordStatus(work, newReview)
-	rec.Feedback = in.Reason
-	rec.UpdatedAt = nextUpdatedAt(rec.UpdatedAt)
-	submitted, _, _ := a.currentSubmittedAt(rec.ID)
-	customStageName := a.currentCustomStageName(rec.ID)
+	updated := time.Now().UnixMilli()
 	tx, err := a.db.Begin()
 	if err != nil {
 		fail(w, 500, "Could not save review.")
 		return
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec("UPDATE workspace_records SET status=?,feedback=?,updated_at=? WHERE id=?", rec.Status, rec.Feedback, rec.UpdatedAt, rec.ID)
+	_, err = tx.Exec("UPDATE milestone_submissions SET decision=?,reason=?,reviewed_by=?,reviewed_at=? WHERE id=? AND decision='pending'", decision, in.Reason, u.ID, now, submissionID)
 	if err == nil {
-		_, err = tx.Exec("UPDATE milestone_submissions SET decision=?,reason=?,reviewed_by=?,reviewed_at=? WHERE id=(SELECT MAX(id) FROM milestone_submissions WHERE record_id=? AND decision='pending')", decision, in.Reason, u.ID, now, rec.ID)
+		err = writeMilestoneMemberState(tx, rec.ID, studentID, progress, work, newReview, in.Reason, submittedAt, now, u.ID, updated)
 	}
+	snapshot := rec
+	snapshot.Progress = progress
+	snapshot.Status = milestoneRecordStatus(work, newReview)
+	snapshot.Feedback = in.Reason
+	snapshot.UpdatedAt = nextUpdatedAt(rec.UpdatedAt)
 	if err == nil {
-		err = a.writeMilestoneState(tx, rec.ID, stage, customStageName, work, newReview, in.Reason, submitted, now, u.ID)
-	}
-	if err == nil {
-		err = snapshotRecord(tx, u.ID, rec)
+		err = snapshotRecord(tx, u.ID, snapshot)
 	}
 	if err == nil {
 		err = tx.Commit()
@@ -896,7 +1220,7 @@ func (a *App) reviewMilestone(w http.ResponseWriter, r *http.Request) {
 		message += " — " + in.Reason
 	}
 	a.notifyProjectTarget(rec.ProjectID, u.ID, "milestone", message, "milestone", rec.ID)
-	reply(w, 200, map[string]any{"message": label + ".", "review_status": newReview, "work_status": work})
+	reply(w, 200, map[string]any{"message": label + ".", "review_status": newReview, "work_status": work, "submission_id": submissionID, "student_id": studentID})
 }
 
 // ---------------------------------------------------------------- meetings

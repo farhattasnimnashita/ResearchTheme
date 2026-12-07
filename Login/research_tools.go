@@ -72,10 +72,6 @@ var researchToolDefinitions = map[string]researchToolDefinition{
 		allowed:  toolFields("member_id", "role", "reporting_period", "estimated_hours", "capacity_hours", "blockers", "wellbeing_note"),
 		required: []string{"member_id", "reporting_period", "estimated_hours", "capacity_hours"},
 	},
-	"authorship-agreement": {
-		allowed:  toolFields("member_id", "proposed_order", "contribution_roles", "equal_contribution", "acknowledgment", "agreement_status", "review_date", "notes"),
-		required: []string{"member_id", "proposed_order", "contribution_roles", "agreement_status"},
-	},
 	"research-budget": {
 		allowed:  toolFields("title", "category", "description", "quantity", "estimated_cost", "actual_cost", "currency", "funding_source", "requested_by", "approval_status", "expense_date", "receipt_link", "notes"),
 		required: []string{"title", "category", "quantity", "estimated_cost", "currency"},
@@ -291,13 +287,6 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 			return
 		}
 	}
-	if feature == "authorship-agreement" {
-		if u.Role != "student" {
-			fail(w, 403, "Only a student team member can submit their own contribution.")
-			return
-		}
-		in.Fields["member_id"] = strconv.FormatInt(u.ID, 10)
-	}
 	if feature == "dataset-registry" {
 		if u.Role != "student" {
 			fail(w, 403, "Only student team members can register datasets for supervisor approval.")
@@ -408,13 +397,9 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 			}
 		}
 	}
-	if feature == "citation-manager" || feature == "authorship-agreement" {
+	if feature == "citation-manager" {
 		field := "paper_id"
 		value := in.Fields["paper_id"]
-		if feature == "authorship-agreement" {
-			field = "member_id"
-			value = in.Fields["member_id"]
-		}
 		duplicate, checkErr := a.researchToolFieldExists(in.ProjectID, feature, field, value, in.ID)
 		if checkErr != nil {
 			fail(w, 500, "Could not check for an existing record.")
@@ -435,13 +420,6 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 		fail(w, 400, "A valid record title is required.")
 		return
 	}
-	if feature == "authorship-agreement" && strings.EqualFold(in.Fields["agreement_status"], "Agreed") {
-		memberID, _ := strconv.ParseInt(in.Fields["member_id"], 10, 64)
-		if memberID != u.ID {
-			fail(w, 403, "Only the named contributor can mark their own contribution as agreed.")
-			return
-		}
-	}
 
 	encoded, err := json.Marshal(in.Fields)
 	if err != nil {
@@ -458,10 +436,6 @@ func (a *App) saveResearchToolRecord(w http.ResponseWriter, r *http.Request, u U
 		}
 		budgetReview := feature == "research-budget" && u.Role == "teacher" && (in.Fields["approval_status"] == "Approved" || in.Fields["approval_status"] == "Rejected")
 		datasetReview := feature == "dataset-registry" && u.Role == "teacher" && (in.Fields["approval_status"] == "Approved" || in.Fields["approval_status"] == "Rejected" || in.Fields["approval_status"] == "Changes Requested")
-		if feature == "authorship-agreement" && creator != u.ID {
-			fail(w, 403, "You can edit only your own contribution record.")
-			return
-		}
 		if feature == "dataset-registry" && !datasetReview {
 			if u.Role != "student" || creator != u.ID {
 				fail(w, 403, "Only the student who registered this dataset can edit it.")
@@ -646,7 +620,6 @@ func validateResearchToolFields(feature string, fields map[string]string) error 
 		"research-question-map": {"question_type": {"Main question", "Sub-question", "Exploratory question"}, "status": {"Draft", "Discussing", "Approved by team", "In progress", "Answered", "Revised"}},
 		"dataset-registry":      {"sensitivity": {"Public", "Internal", "Confidential", "Sensitive"}, "approval_status": {"Pending", "Approved", "Rejected", "Changes Requested"}},
 		"task-dependencies":     {"dependency_type": {"Finish-to-start", "Start-to-start", "Finish-to-finish", "Informational only"}},
-		"authorship-agreement":  {"agreement_status": {"Not discussed", "Proposed", "Agreed", "Needs discussion", "Disputed"}},
 		"research-budget":       {"category": {"Equipment", "Software / cloud", "Travel", "Printing / publication", "Data collection", "Other"}, "currency": {"BDT", "USD", "EUR", "GBP", "Other"}, "approval_status": {"Pending", "Approved", "Rejected"}},
 		"project-export":        {"export_format": {"ZIP metadata bundle"}, "handover_status": {"Planned", "Preparing", "Ready for review", "Transferred", "Archived"}},
 		"data-access-settings":  {"classification": {"Public", "Team only", "Restricted", "Confidential"}, "policy_status": {"Draft", "Pending approval", "Active", "Expired", "Revoked"}},
@@ -729,7 +702,7 @@ func validateResearchToolFields(feature string, fields map[string]string) error 
 			return fmt.Errorf("choose two different tasks")
 		}
 	}
-	if feature == "team-workload" || feature == "authorship-agreement" {
+	if feature == "team-workload" {
 		id, err := strconv.ParseInt(fields["member_id"], 10, 64)
 		if err != nil || id <= 0 {
 			return fmt.Errorf("choose a confirmed team member")
@@ -911,16 +884,13 @@ func (a *App) researchToolTitle(feature string, projectID int64, user User, fiel
 			return "", fmt.Errorf("select a prerequisite task or milestone from this project")
 		}
 		return taskTitle + " depends on " + dependsTitle, nil
-	case "team-workload", "authorship-agreement":
+	case "team-workload":
 		memberID, _ := strconv.ParseInt(fields["member_id"], 10, 64)
 		var name string
 		if err := a.db.QueryRow(`SELECT u.name FROM projects p JOIN users u ON u.id=? WHERE p.id=? AND (u.id=p.student_id OR EXISTS(SELECT 1 FROM team_members tm WHERE tm.project_id=p.id AND tm.user_id=u.id))`, memberID, projectID).Scan(&name); err != nil {
 			return "", fmt.Errorf("choose a confirmed member of this project")
 		}
-		if feature == "team-workload" {
-			return name + " · " + fields["reporting_period"], nil
-		}
-		return name + " · Author contribution", nil
+		return name + " · " + fields["reporting_period"], nil
 	default:
 		return strings.TrimSpace(fields["title"]), nil
 	}
@@ -938,7 +908,7 @@ func (a *App) deleteResearchToolRecord(w http.ResponseWriter, r *http.Request, u
 		fail(w, 404, "Research record not found.")
 		return
 	}
-	if (feature == "authorship-agreement" || feature == "research-budget") && creator != u.ID {
+	if (feature == "research-budget") && creator != u.ID {
 		fail(w, 403, "You can delete only your own record.")
 		return
 	}

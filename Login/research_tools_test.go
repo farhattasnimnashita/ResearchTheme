@@ -253,37 +253,15 @@ func TestResearchQuestionAndTaskDependenciesRejectCycles(t *testing.T) {
 	}
 }
 
-func TestAuthorshipAgreementIsOwnedBySignedInContributor(t *testing.T) {
+func TestAuthorshipAgreementFeatureIsDisabled(t *testing.T) {
 	a, links := setup(t)
-	register(t, a, "author-one@example.com", "student")
-	verifyUser(t, a, links, "author-one@example.com")
-	one := loginUser(t, a, "author-one@example.com", "student")
-	projectID := makeProject(t, a, one)
-	register(t, a, "author-two@example.com", "student")
-	verifyUser(t, a, links, "author-two@example.com")
-	two := loginUser(t, a, "author-two@example.com", "student")
-	twoID := researchToolTestUserID(t, a, "author-two@example.com")
-	if _, err := a.db.Exec("INSERT INTO team_members(project_id,user_id) VALUES(?,?)", projectID, twoID); err != nil {
-		t.Fatal(err)
+	register(t, a, "no-authorship-feature@example.com", "student")
+	verifyUser(t, a, links, "no-authorship-feature@example.com")
+	student := loginUser(t, a, "no-authorship-feature@example.com", "student")
+	if validResearchToolFeature("authorship-agreement") {
+		t.Fatal("authorship agreement should no longer be a supported research tool")
 	}
-	payload := map[string]any{"project_id": projectID, "fields": map[string]string{"proposed_order": "1", "contribution_roles": "Conceptualization and writing", "agreement_status": "Proposed"}}
-	created := call(t, a, "POST", "/api/research-tools/authorship-agreement", payload, one)
-	expect(t, created, 201)
-	var saved map[string]any
-	if err := json.Unmarshal(created.Body.Bytes(), &saved); err != nil {
-		t.Fatal(err)
-	}
-	id := int64(saved["id"].(float64))
-	// Other team members can read the record but cannot edit or delete it.
-	listed := call(t, a, "GET", "/api/research-tools/authorship-agreement?project_id="+itoa(projectID), nil, two)
-	expect(t, listed, 200)
-	var rows []researchToolRecord
-	if err := json.Unmarshal(listed.Body.Bytes(), &rows); err != nil || len(rows) != 1 || rows[0].CanEdit {
-		t.Fatalf("other member should see but not edit the record: %s (%v)", listed.Body.String(), err)
-	}
-	update := map[string]any{"id": id, "project_id": projectID, "fields": map[string]string{"proposed_order": "2", "contribution_roles": "Changed by another member", "agreement_status": "Proposed"}}
-	expect(t, call(t, a, "PUT", "/api/research-tools/authorship-agreement", update, two), 403)
-	expect(t, call(t, a, "DELETE", "/api/research-tools/authorship-agreement?id="+itoa(id), nil, two), 403)
+	expect(t, call(t, a, http.MethodGet, "/api/research-tools/authorship-agreement?project_id=1", nil, student), http.StatusNotFound)
 }
 
 func TestResearchBudgetRequiresSupervisorAcceptance(t *testing.T) {

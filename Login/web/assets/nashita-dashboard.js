@@ -25,7 +25,6 @@
 "dataset-registry": "Dataset Registry",
 "task-dependencies": "Task Dependency Map",
 "team-workload": "Team Workload Insights",
-"authorship-agreement": "Authorship & Contribution Agreement",
 "research-budget": "Research Budget Tracker",
 "project-export": "Project Export & Handover",
 "data-access-settings": "Data Access & Embargo Settings",

@@ -127,3 +127,19 @@ button.button.danger:not(.secondary) { background:#b03a4e; color:#fff; border-co
 @media (max-width:1100px) { .wm-split { grid-template-columns:1fr; } .wm-panel { position:static; max-height:none; } .wm-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:640px) { .wm-cell { min-height:64px; } .wm-event { font-size:10px; padding:1px 3px; } .wm-facts div { grid-template-columns:1fr; gap:2px; } .wm-item-grid { grid-template-columns:1fr; } .wm-progress { grid-template-columns:1fr auto; } .wm-progress .mini { grid-column:1 / -1; } }
 @media (prefers-reduced-motion:reduce) { .wm-row { transition:none; } }
+
+/* Individual member progress and submission review */
+.wm-member-progress-list { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+.wm-member-progress { padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--surface); display:grid; gap:8px; }
+.wm-member-progress > div:first-child { display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px 12px; }
+.wm-member-progress .wm-progress { grid-template-columns:1fr auto; }
+.wm-member-progress .wm-progress .mini { grid-column:1 / -1; }
+.wm-member-progress .wm-decision { margin-top:8px; }
+
+/* Individual member progress and submission review */
+.wm-member-progress-list { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+.wm-member-progress { padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--surface); display:grid; gap:8px; }
+.wm-member-progress > div:first-child { display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px 12px; }
+.wm-member-progress .wm-progress { grid-template-columns:1fr auto; }
+.wm-member-progress .wm-progress .mini { grid-column:1 / -1; }
+.wm-member-progress .wm-decision { margin-top:8px; }
